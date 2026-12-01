@@ -26,10 +26,10 @@ def main(cfg):
         os.mkdir(f'model')
     setup_seed(cfg.seed)
     dateTimeObj = datetime.now()
-    timestring = f'{dateTimeObj.date().month}_{dateTimeObj.date().day}_{dateTimeObj.time().hour}_{dateTimeObj.time().minute}_{dateTimeObj.time().second}'
+    timestring = dateTimeObj.strftime('%Y%m%d_%H%M%S_%f')
     cfg.model_name = f'net-seed-{cfg.seed}-K-{cfg.K}-modes-{cfg.modes}-width-{cfg.width}-n_layers-{cfg.n_layers}-output_dim-{cfg.output_dim}-size-{cfg.size}-{timestring}'
     logfile = f'log/log_{cfg.file_name}/log-seed-{cfg.seed}-rollout_DT-{cfg.rollout_DT}-lr-{cfg.lr}-K-{cfg.K}-modes-{cfg.modes}-width-{cfg.width}-n_layers-{cfg.n_layers}-output_dim-{cfg.output_dim}-size-{cfg.size}-{timestring}.csv'
-    sys.stdout = open(logfile, 'w')
+    sys.stdout = open(logfile, 'x')
 
     print('--------args----------')
     for k in list(vars(cfg).keys()):
@@ -46,35 +46,35 @@ def main(cfg):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description='Hyper-parameters of pretraining')
 
-    parser.add_argument('--data_path', type=str, 
+    parser.add_argument('--data_path', type=str,
                         default='../data/',
-                        help='path of data') 
+                        help='path of data')
 
     parser.add_argument('--file_name', type=str, default='',
             help='file name')
-    
-    parser.add_argument('--data_name', type=str, default='',
+
+    parser.add_argument('--data_name', type=str, default='_multi',
             help='data file name')
 
     parser.add_argument('--device', type=str, default='cuda:0',
                         help='Used device')
-    
+
     parser.add_argument('--seed', type=int, default=0,
             help='seed')
-    
+
     # model hyper-parameter
     parser.add_argument('--modes', type=int, default=128,
             help='modes in FFNO')
-    
+
     parser.add_argument('--width', type=int, default=80,
             help='width in FFNO')
-    
+
     parser.add_argument('--n_layers', type=int, default=12,
             help='number of layers in FFNO')
-    
+
     parser.add_argument('--output_dim', type=int, default=50,
             help='output size of FFNO')
-    
+
     parser.add_argument('--size', type=int, default=256,
             help='size of neural operator')
 
@@ -86,13 +86,13 @@ if __name__ == "__main__":
 
     parser.add_argument('--batch_size', type=int, default=10,
             help='batchsize of the operator learning')
-            
+
     parser.add_argument('--val_size', type=int, default=10,
             help='number of validation set during training')
-    
+
     parser.add_argument('-loss_mode', type=str, default='cn',
             help='the way of buliding loss function, mid or cn')
-    
+
     parser.add_argument('--rollout_DT', type=float, default=0.2,
             help='the length of time interval of each roll-out')
 
@@ -106,6 +106,6 @@ if __name__ == "__main__":
             help='num_iterations of optim')
 
     cfg = parser.parse_args()
-    cfg.file_name = 'search_param'
-    cfg.data_name = '_multi'
+    cfg.data_path = os.path.abspath(os.path.expanduser(cfg.data_path)) + os.sep
+    cfg.file_name = cfg.file_name or cfg.data_name
     main(cfg)

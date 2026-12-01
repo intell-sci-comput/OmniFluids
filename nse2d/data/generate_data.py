@@ -15,7 +15,7 @@ def setup_seed(seed):
      torch.cuda.manual_seed_all(seed)
      np.random.seed(seed)
      random.seed(seed)
-     os.environ['PYTHONHASHSEED'] = str(seed) 
+     os.environ['PYTHONHASHSEED'] = str(seed)
      torch.backends.cudnn.deterministic = True
      torch.backends.cudnn.benchmark = False
      torch.backends.cudnn.enabled = True
@@ -49,7 +49,8 @@ def generate_ns_data(cfg):
     u = torch.zeros(N, s//sub, s//sub, record_steps+1)
     param_record = torch.zeros(N, s//sub, s//sub, 2)
 
-    for j in range(N//bsize):
+    for j, start in enumerate(range(0, N, bsize)):
+        bsize = min(bsize, N - start)
         w0 = GRF(bsize)
         f = F_Sampler(bsize)
         visc = - lognu_min - (lognu_max - lognu_min) * torch.rand(bsize).to(device)

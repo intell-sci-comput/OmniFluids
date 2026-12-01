@@ -16,7 +16,7 @@ def setup_seed(seed):
      torch.cuda.manual_seed_all(seed)
      np.random.seed(seed)
      random.seed(seed)
-     os.environ['PYTHONHASHSEED'] = str(seed) 
+     os.environ['PYTHONHASHSEED'] = str(seed)
      torch.backends.cudnn.deterministic = True
      torch.backends.cudnn.benchmark = False
      torch.backends.cudnn.enabled = True
@@ -45,7 +45,7 @@ def parse_filename(cfg, filename):
 def param_flops(net):
     params = 0
     for p in list(net.parameters()):
-        params += reduce(operator.mul, 
+        params += reduce(operator.mul,
                     list(p.size()+(2,) if p.is_complex() else p.size()))
     # flops, _ = profile(net, (dummy_input, dummy_input2), verbose=False)
     # print('flops: %.3f M, params: %.3f M' % (flops / 1000000.0, params / 1000000.0))
@@ -87,16 +87,16 @@ class Init_generation(object):
     def __call__(self, N, xi=None):
         if xi is None:
             xi  = torch.randn(N, self.s1, self.s2//2 + 1, 2, dtype=self.dtype, device=self.device)
-        
+
         xi[...,0] = self.sqrt_eig*xi [...,0]
         xi[...,1] = self.sqrt_eig*xi [...,1]
-        
+
         u = torch.fft.irfft2(torch.view_as_complex(xi), s=(self.s1, self.s2))
 
         if self.mean is not None:
             u += self.mean
-        
-        return u 
+
+        return u
 
 class Force_generation(object):
 
@@ -121,7 +121,7 @@ class Force_generation(object):
         amplitudes_imaginary = amplitudes_imaginary.to(self.device)
 
         force_real = torch.sum(
-            amplitudes_real[:, :, None, None] * torch.cos((self.frequencies[None, :, 0, None, None] * self.xx 
+            amplitudes_real[:, :, None, None] * torch.cos((self.frequencies[None, :, 0, None, None] * self.xx
                                                                       + self.frequencies[None, :, 1, None, None] * self.yy)), dim=1)
 
         force_imaginary = torch.sum(

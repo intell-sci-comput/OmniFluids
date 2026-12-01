@@ -38,13 +38,13 @@ class Init_generation(object):
     def __call__(self, N, xi=None):
         if xi is None:
             xi  = torch.randn(N, self.s1, self.s2//2 + 1, 2, dtype=self.dtype, device=self.device)
-        
+
         xi[...,0] = self.sqrt_eig*xi [...,0]
         xi[...,1] = self.sqrt_eig*xi [...,1]
-        
+
         u = torch.fft.irfft2(torch.view_as_complex(xi), s=(self.s1, self.s2))
 
         if self.mean is not None:
             u += self.mean
-        
-        return u 
+
+        return u

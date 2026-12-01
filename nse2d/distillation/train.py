@@ -21,7 +21,7 @@ def test(config, net, test_data, test_param, test_data_dict):
     device = config.device
     T_final = test_data_dict['T']
     data_ratio = test_data_dict['record_ratio']
-    rollout_DT = config.rollout_DT  
+    rollout_DT = config.rollout_DT
     # model_ratio = round(1.0/rollout_DT)
     sub = round(data_ratio / (1.0/rollout_DT))
     total_iter = round(T_final / rollout_DT)
@@ -90,7 +90,7 @@ def train(config, net_t, net_s):
             net_s.train()
             w_s = net_s(w0_train, param)
             loss = torch.mean((w_s - w_gth)**2 + EPS).sqrt()
-        
+
             loss.backward()
             optimizer.step()
             optimizer.zero_grad(set_to_none=True)
@@ -105,5 +105,3 @@ def train(config, net_t, net_s):
     net_s.load_state_dict(torch.load(f'model/{config.model_name}.pt'))
     test(config, net_s, test_data, test_param, test_data_dict)
     sys.stdout.flush()
-
-

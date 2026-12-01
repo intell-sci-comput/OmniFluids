@@ -41,7 +41,7 @@ def PSM_NS_vorticity(w, v, t_interval=5.0, loss_mode='cn'):
     if loss_mode=='cn':
         wt = (w[:, :, :, 1:] - w[:, :, :, :-1]) / ( dt)
         Du = (ux*wx + uy*wy - v.reshape(-1, 1, 1, 1)*wlap) #- forcing
-        Du1 = wt + (Du[..., :-1] + Du[..., 1:]) * 0.5 
+        Du1 = wt + (Du[..., :-1] + Du[..., 1:]) * 0.5
     if loss_mode=='mid':
         wt = (w[:, :, :, 2:] - w[:, :, :, :-2]) / (2 * dt)
         Du1 = wt + (ux*wx + uy*wy - v.reshape(-1, 1, 1, 1)*wlap)[...,1:-1] #- forcing

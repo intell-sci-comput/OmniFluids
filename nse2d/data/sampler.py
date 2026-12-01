@@ -38,16 +38,16 @@ class Init_generation(object):
     def __call__(self, N, xi=None):
         if xi is None:
             xi  = torch.randn(N, self.s1, self.s2//2 + 1, 2, dtype=self.dtype, device=self.device)
-        
+
         xi[...,0] = self.sqrt_eig*xi [...,0]
         xi[...,1] = self.sqrt_eig*xi [...,1]
-        
+
         u = torch.fft.irfft2(torch.view_as_complex(xi), s=(self.s1, self.s2))
 
         if self.mean is not None:
             u += self.mean
-        
-        return u 
+
+        return u
 
 class Force_generation(object):
 
@@ -72,7 +72,7 @@ class Force_generation(object):
         amplitudes_imaginary = amplitudes_imaginary.to(self.device)
 
         force_real = torch.sum(
-            amplitudes_real[:, :, None, None] * torch.cos((self.frequencies[None, :, 0, None, None] * self.xx 
+            amplitudes_real[:, :, None, None] * torch.cos((self.frequencies[None, :, 0, None, None] * self.xx
                                                                       + self.frequencies[None, :, 1, None, None] * self.yy)), dim=1)
 
         force_imaginary = torch.sum(
@@ -82,4 +82,3 @@ class Force_generation(object):
         force = force_real + force_imaginary
         force = force / self.max_frequency
         return force
-

@@ -6,7 +6,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from einops import rearrange
 
-    
+
 class FeedForward(nn.Module):
     def __init__(self, dim, factor, n_layers, layer_norm):
         super().__init__()
@@ -28,7 +28,7 @@ class FeedForward(nn.Module):
 
 class SpectralConv2d_dy(nn.Module):
     def __init__(self, K, in_dim, out_dim, n_modes,
-                 fourier_weight, factor, 
+                 fourier_weight, factor,
                  n_ff_layers, layer_norm):
         super().__init__()
         self.K = K
@@ -54,7 +54,7 @@ class SpectralConv2d_dy(nn.Module):
     def forward_fourier(self, x, att):
         x = rearrange(x, 'b m n i -> b i m n')
         B, I, M, N = x.shape
-        weight = [torch.einsum("bk, kioxy->bioxy", att, self.fourier_weight[0]), 
+        weight = [torch.einsum("bk, kioxy->bioxy", att, self.fourier_weight[0]),
                   torch.einsum("bk, kioxy->bioxy", att, self.fourier_weight[1])]
         x_fty = torch.fft.rfft(x, dim=-1, norm='ortho')
         out_ft = x_fty.new_zeros(B, I, N, M // 2 + 1)
@@ -114,10 +114,10 @@ class OmniFluids2D(nn.Module):
         self.output_mlp = nn.Sequential(nn.Conv1d(1, 8, 12, stride=2),
                             nn.GELU(),
                             nn.Conv1d(8, 1, 12, stride=2)
-                            ) 
-        
+                            )
+
     def forward(self, x, param, inference=False, **kwargs):
-        batch_size, size = x.shape[0], x.shape[1] 
+        batch_size, size = x.shape[0], x.shape[1]
         x_o = x
         x = torch.cat((x, self.grid.repeat(batch_size, 1, 1, 1)), dim=-1)
         x = torch.cat((x, param), dim=-1)
@@ -130,7 +130,7 @@ class OmniFluids2D(nn.Module):
             att = F.softmax(att/self.T, dim=-1)
             layer = self.spectral_layers[i]
             b = layer(x, att)
-            x = x + b    
+            x = x + b
         x = F.gelu(b)
         if inference==False:
             x = torch.concat([self.fc1a(x), self.fc1b(x)], dim=-1)
@@ -190,10 +190,10 @@ class Student2D(nn.Module):
         self.output_mlp_student = nn.Sequential(nn.Linear(self.width, 4 * self.width),
                             nn.GELU(),
                             nn.Linear(4 * self.width, 1)
-                            ) 
-        
+                            )
+
     def forward(self, x, param, **kwargs):
-        batch_size, size = x.shape[0], x.shape[1] 
+        batch_size, size = x.shape[0], x.shape[1]
         x_o = x
         x = torch.cat((x, self.grid.repeat(batch_size, 1, 1, 1)), dim=-1)
         x = torch.cat((x, param), dim=-1)
@@ -206,10 +206,10 @@ class Student2D(nn.Module):
             att = F.softmax(att/self.T, dim=-1)
             layer = self.spectral_layers[i]
             b = layer(x, att)
-            x = x + b    
+            x = x + b
         x = F.gelu(b)
         x = self.output_mlp_student(x)
-        x = x_o + x 
+        x = x_o + x
         return x
 
     def get_grid(self, shape, device='cpu'):

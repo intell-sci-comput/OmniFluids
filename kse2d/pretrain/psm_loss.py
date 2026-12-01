@@ -26,12 +26,12 @@ def PSM_KS(w, param, t_interval=5.0, loss_mode='cn'):
 
     wx = torch.fft.ifft2(1j * k_x * w_h, dim=[1, 2]).real
     wy = torch.fft.ifft2(1j * k_y * w_h, dim=[1, 2]).real
-    N = 0.5 * param[:, 1].reshape(-1, 1 , 1, 1) * torch.fft.fft2(wx ** 2 + wy ** 2, dim=[1, 2]) 
+    N = 0.5 * param[:, 1].reshape(-1, 1 , 1, 1) * torch.fft.fft2(wx ** 2 + wy ** 2, dim=[1, 2])
     dt = t_interval / (nt-1)
     if loss_mode=='cn':
         wt = (w[:, :, :, 1:] - w[:, :, :, :-1]) / dt
         Du = torch.fft.ifft2(L + N, dim=[1, 2]).real
-        Du1 = wt + (Du[..., :-1] + Du[..., 1:]) * 0.5 
+        Du1 = wt + (Du[..., :-1] + Du[..., 1:]) * 0.5
     if loss_mode=='mid':
         wt = (w[:, :, :, 2:] - w[:, :, :, :-2]) / (2 * dt)
         Du1 = wt + torch.fft.ifft2(L + N, dim=[1, 2]).real[...,1:-1] #- forcing

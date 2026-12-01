@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.venv/
+.ipynb_checkpoints/
+**/model/
+**/log/
+**/dataset/
+**/dataset_*/
+**/results/
+*.pt
+*.pkl
+*.npz
+*.npy
+.env
+*.key
+*.pem

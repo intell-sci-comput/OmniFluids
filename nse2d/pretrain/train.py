@@ -21,7 +21,7 @@ def test(config, net, test_data, test_param, test_data_dict):
     device = config.device
     T_final = test_data_dict['T']
     data_ratio = test_data_dict['record_ratio']
-    rollout_DT = config.rollout_DT  
+    rollout_DT = config.rollout_DT
     model_ratio = round(1.0/rollout_DT)
     sub = round(data_ratio / model_ratio)
     total_iter = round(T_final / rollout_DT)
@@ -96,7 +96,7 @@ def train(config, net):
         w_pre = net(w0_train, param)
         w_pre = torch.concat([w0_train, w_pre], dim=-1)
         loss = PSM_loss(w_pre, f_train, 10**nu_train, rollout_DT, loss_mode)
-        
+
         loss.backward()
         optimizer.step()
         optimizer.zero_grad(set_to_none=True)
@@ -104,7 +104,7 @@ def train(config, net):
 
         if step % 100 == 0:
             print('training loss', step, loss.detach().item())
-            val_error_now = val(config, net, w0_val, val_param) 
+            val_error_now = val(config, net, w0_val, val_param)
             print('validation physics loss', step, val_error_now)
             if val_error_now < val_error:
                 val_error = val_error_now

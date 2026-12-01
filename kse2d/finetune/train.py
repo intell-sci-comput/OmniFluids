@@ -20,7 +20,7 @@ def test(config, net, test_data, test_param, test_data_dict):
     device = config.device
     T_final = test_data_dict['T']
     data_ratio = test_data_dict['record_ratio']
-    rollout_DT = config.rollout_DT  
+    rollout_DT = config.rollout_DT
     # model_ratio = round(1.0/rollout_DT)
     sub = round(data_ratio / (1.0/rollout_DT))
     total_iter = round(T_final / rollout_DT)
@@ -78,11 +78,11 @@ def train(config, net):
     val_param = torch.load(config.data_path+f'dataset/param_val{data_name}').float().to(device)
     print(val_data.shape)
 
-    rollout_DT = config.rollout_DT  
+    rollout_DT = config.rollout_DT
     train_step = round(train_data_dict['record_ratio'] / (1.0/rollout_DT))
     optimizer = optim.Adam(net.parameters(), config.lr, weight_decay=config.weight_decay)
     scheduler = torch.optim.lr_scheduler.OneCycleLR(optimizer, total_steps=config.num_iterations+1, max_lr=config.lr)
-    
+
     print('-----------START_VAL_ERROR-----------')
     val_error = test(config, net, val_data, val_param, val_data_dict)
     print('-----------START_TEST_ERROR-----------')
@@ -102,7 +102,7 @@ def train(config, net):
         loss = torch.square(w_pre - w_gth1).mean()
         loss = (loss + EPS).sqrt()
         w_pre = net(w_pre, train_param)[..., -1:]
-        loss = loss + (torch.square(w_pre - w_gth2).mean() + EPS).sqrt() 
+        loss = loss + (torch.square(w_pre - w_gth2).mean() + EPS).sqrt()
         loss.backward()
         optimizer.step()
         optimizer.zero_grad(set_to_none=True)
@@ -147,7 +147,7 @@ def train(config, net):
 #     size = config.size
 #     sub = max(1, data_size//size)
 #     num_train = config.num_train
-#     rollout_DT = config.rollout_DT  
+#     rollout_DT = config.rollout_DT
 #     train_data_ratio = train_data_dict['record_ratio']
 #     sub_t = round(train_data_ratio / (1.0/rollout_DT))
 #     train_total_iter = round(train_data_dict['T'] / rollout_DT)

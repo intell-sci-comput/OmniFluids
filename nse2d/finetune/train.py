@@ -20,7 +20,7 @@ def test(config, net, test_data, test_param, test_data_dict):
     device = config.device
     T_final = test_data_dict['T']
     data_ratio = test_data_dict['record_ratio']
-    rollout_DT = config.rollout_DT  
+    rollout_DT = config.rollout_DT
     # model_ratio = round(1.0/rollout_DT)
     sub = round(data_ratio / (1.0/rollout_DT))
     total_iter = round(T_final / rollout_DT)
@@ -78,7 +78,7 @@ def train(config, net):
     val_param = torch.load(config.data_path+f'dataset/f_val{data_name}')[:, ::sub, ::sub, ...].float()
     print(val_data.shape)
 
-    rollout_DT = config.rollout_DT  
+    rollout_DT = config.rollout_DT
     train_step = round(train_data_dict['record_ratio'] / (1.0/rollout_DT))
     optimizer = optim.Adam(net.parameters(), config.lr, weight_decay=config.weight_decay)
     print('-----------START_VAL_ERROR-----------')
@@ -100,7 +100,7 @@ def train(config, net):
         loss = torch.square(w_pre - w_gth1).mean()
         loss = (loss + EPS).sqrt()
         w_pre = net(w_pre, train_param)[..., -1:]
-        loss = loss + (torch.square(w_pre - w_gth2).mean() + EPS).sqrt() 
+        loss = loss + (torch.square(w_pre - w_gth2).mean() + EPS).sqrt()
         loss.backward()
         optimizer.step()
         optimizer.zero_grad(set_to_none=True)

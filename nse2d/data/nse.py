@@ -95,4 +95,3 @@ def navier_stokes_2d(w0, f, visc, T, delta_t=1e-4, record_steps=1):
             c += 1
             print(t, w.max())
     return sol, sol_t
-
