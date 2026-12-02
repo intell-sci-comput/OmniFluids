@@ -35,7 +35,7 @@ PIV examples, or the final figure-assembly scripts. See
 Verified research environment: Linux, Python **3.10.14**, PyTorch
 **2.5.1+cu124**, CUDA runtime **12.4**, NumPy **1.26.4**, SciPy **1.15.3**,
 Matplotlib **3.9.2**, einops **0.8.0** and THOP **0.1.1.post2209072238**.
-GPU experiments use NVIDIA A100 80 GB; the reduced smoke tests run on CPU.
+GPU experiments use NVIDIA A800 80 GB; the reduced smoke tests run on CPU.
 Full-resolution training needs substantially more memory than the smoke tests.
 
 For the CUDA 12.4 environment:
