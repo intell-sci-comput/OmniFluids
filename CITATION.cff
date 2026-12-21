@@ -1,0 +1,38 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite this version and the accompanying OmniFluids paper."
+type: software
+title: "OmniFluids: code for Modeling Fluid Dynamics with Physics Pre-trained Operator Learning"
+version: 1.0.0
+date-released: 2026-12-02
+doi: 10.5281/zenodo.24724734
+repository-code: https://github.com/intell-sci-comput/OmniFluids
+url: https://doi.org/10.5281/zenodo.24724734
+authors:
+  - family-names: Zhang
+    given-names: Rui
+  - family-names: Meng
+    given-names: Qi
+  - family-names: Wan
+    given-names: Han
+  - family-names: Yan
+    given-names: Mengtao
+  - family-names: Li
+    given-names: Zeyu
+  - family-names: Han
+    given-names: Wang
+  - family-names: Liu
+    given-names: Yang
+  - family-names: Ma
+    given-names: Zhi-Ming
+  - family-names: Sun
+    given-names: Hao
+license:
+  - MIT
+  - Apache-2.0
+keywords:
+  - fluid dynamics
+  - neural operators
+  - physics-informed machine learning
+  - pre-training
+  - operator distillation
+  - few-shot adaptation

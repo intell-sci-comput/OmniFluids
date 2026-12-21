@@ -1,0 +1,50 @@
+import argparse
+from contextlib import redirect_stdout
+from datetime import datetime
+from pathlib import Path
+
+import torch
+
+from model import FFNO3d_student
+from tools import param_flops, setup_seed
+from train import train
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description='Target-regime fine-tuning for periodic 3D NSE')
+    parser.add_argument('--data_path', default=str(Path(__file__).resolve().parents[1] / 'data'))
+    parser.add_argument('--model_path', required=True)
+    parser.add_argument('--data_name', default='_3000')
+    parser.add_argument('--file_name', default='search_param')
+    parser.add_argument('--device', default='cuda:0')
+    parser.add_argument('--seed', type=int, default=0)
+    parser.add_argument('--modes', type=int, default=32)
+    parser.add_argument('--width', type=int, default=80)
+    parser.add_argument('--n_layers', type=int, default=6)
+    parser.add_argument('--size', type=int, default=128)
+    parser.add_argument('--K', type=int, default=8)
+    parser.add_argument('--T', type=float, default=10.0)
+    parser.add_argument('--batch_size', type=int, default=2)
+    parser.add_argument('--num_train', type=int, default=4)
+    parser.add_argument('--rollout_DT', type=float, default=1.0)
+    parser.add_argument('--lr', type=float, default=0.0001)
+    parser.add_argument('--weight_decay', type=float, default=0.0)
+    parser.add_argument('--num_iterations', type=int, default=1000)
+    cfg = parser.parse_args()
+    cfg.data_path = str(Path(cfg.data_path).expanduser().resolve()) + '/'
+    setup_seed(cfg.seed)
+    torch.set_num_threads(4)
+    net = FFNO3d_student(K=cfg.K, T=cfg.T, modes=cfg.modes, width=cfg.width,
+                         n_layers=cfg.n_layers).to(cfg.device)
+    net.load_state_dict(torch.load(cfg.model_path, map_location=cfg.device, weights_only=True))
+    stamp = datetime.now().strftime('%m_%d_%H_%M_%S_%f')
+    cfg.model_name = f'net-seed-{cfg.seed}-K-{cfg.K}-modes-{cfg.modes}-width-{cfg.width}-n_layers-{cfg.n_layers}-size-{cfg.size}-{stamp}'
+    Path('model').mkdir(exist_ok=True)
+    log = Path('log') / f'log_{cfg.file_name}{cfg.data_name}'
+    log.mkdir(parents=True, exist_ok=True)
+    print(f'Log: {log / (cfg.model_name + ".csv")}')
+    with (log / (cfg.model_name + '.csv')).open('x') as stream, redirect_stdout(stream):
+        for key, value in vars(cfg).items():
+            print(f'{key}: {value}')
+        param_flops(net)
+        train(cfg, net)

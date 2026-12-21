@@ -1,0 +1,74 @@
+{
+  "title": "OmniFluids: code for Modeling Fluid Dynamics with Physics Pre-trained Operator Learning",
+  "upload_type": "software",
+  "version": "1.0.0",
+  "description": "Source code for the core OmniFluids pipelines: physics-only pre-training, operator distillation and target-task fine-tuning for 2D Kuramoto-Sivashinsky, periodic 2D and 3D Navier-Stokes, and wall-bounded channel flow. The release includes numerical data generators, model definitions, training entrypoints, environment requirements, periodic-student evaluation and small functional tests. This release covers the four core pipelines; it does not include the separate Data-PT comparison, every baseline, inverse/control/PIV examples or final figure-assembly scripts. Datasets are archived separately at https://doi.org/10.5281/zenodo.24710635. Pretrained checkpoints are not publicly distributed. Original contributions are MIT licensed; third-party components retain the terms in THIRD_PARTY_NOTICES.md and licenses/. See REPRODUCIBILITY.md for the completed validation and its limits.",
+  "creators": [
+    {
+      "name": "Zhang, Rui",
+      "affiliation": "Gaoling School of Artificial Intelligence, Renmin University of China, Beijing, China"
+    },
+    {
+      "name": "Meng, Qi",
+      "affiliation": "Academy of Mathematics and Systems Science, Chinese Academy of Sciences, Beijing, China"
+    },
+    {
+      "name": "Wan, Han",
+      "affiliation": "Gaoling School of Artificial Intelligence, Renmin University of China, Beijing, China"
+    },
+    {
+      "name": "Yan, Mengtao",
+      "affiliation": "Gaoling School of Artificial Intelligence, Renmin University of China, Beijing, China"
+    },
+    {
+      "name": "Li, Zeyu",
+      "affiliation": "School of Astronautics, Beihang University, Beijing, China"
+    },
+    {
+      "name": "Han, Wang",
+      "affiliation": "School of Astronautics, Beihang University, Beijing, China"
+    },
+    {
+      "name": "Liu, Yang",
+      "affiliation": "School of Engineering Science, University of Chinese Academy of Sciences; State Key Laboratory of Nonlinear Mechanics, Institute of Mechanics, Chinese Academy of Sciences, Beijing, China"
+    },
+    {
+      "name": "Ma, Zhi-Ming",
+      "affiliation": "Academy of Mathematics and Systems Science, Chinese Academy of Sciences, Beijing, China"
+    },
+    {
+      "name": "Sun, Hao",
+      "affiliation": "Gaoling School of Artificial Intelligence, Renmin University of China, Beijing, China"
+    }
+  ],
+  "keywords": [
+    "fluid dynamics",
+    "neural operators",
+    "physics-informed machine learning",
+    "pre-training",
+    "operator distillation",
+    "few-shot adaptation",
+    "Navier–Stokes"
+  ],
+  "access_right": "open",
+  "license": "mit",
+  "notes": "The MIT selection applies to original contributions. Apache-2.0 and third-party MIT components retain their terms. Version 1.0.0 was prepared from the author-reviewed 1.0.0-rc1 candidate; no full training rerun is claimed.",
+  "related_identifiers": [
+    {
+      "identifier": "10.48550/arXiv.2506.10862",
+      "scheme": "doi",
+      "relation": "isSupplementTo"
+    },
+    {
+      "identifier": "https://github.com/intell-sci-comput/OmniFluids",
+      "scheme": "url",
+      "relation": "isVersionOf"
+    },
+    {
+      "identifier": "10.5281/zenodo.24710635",
+      "scheme": "doi",
+      "relation": "requires"
+    }
+  ],
+  "publication_date": "2026-12-02"
+}
