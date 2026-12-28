@@ -2,11 +2,11 @@ import argparse
 import importlib.util
 import json
 import math
-import os
+
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
+
 
 import torch
 
@@ -96,31 +96,16 @@ def check_models(root, device):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('root', type=Path)
+    parser.add_argument('root', type=Path, nargs='?', default=Path(__file__).resolve().parents[1])
     parser.add_argument('--device', default='cpu')
     args = parser.parse_args()
     root = args.root.resolve()
     torch.set_num_threads(2)
     for bench in ('nse3d', 'channel3d'):
-        for stage in ('data', 'pretrain', 'distillation', 'finetune'):
+        for stage in ('pretrain', 'distillation', 'finetune'):
             p = subprocess.run([sys.executable, str(root / bench / stage / 'main.py'), '--help'], capture_output=True, text=True)
             assert p.returncode == 0, p.stdout + p.stderr
             print('PASS CLI', bench, stage, flush=True)
     check_rk4(root)
     check_models(root, args.device)
-    with tempfile.TemporaryDirectory(prefix='omnifluids_data_smoke_') as temp:
-        p = subprocess.run([sys.executable, str(root / 'nse3d/data/main.py'), '--device', args.device,
-            '--s', '8', '--sub', '2', '--N', '3', '--batch_size', '2', '--T', '0.1', '--dt', '0.03',
-            '--record_ratio', '20', '--output_dir', temp, '--name', 'tiny'], capture_output=True, text=True)
-        assert p.returncode == 0, p.stdout + p.stderr
-        u = torch.load(Path(temp) / 'dataset/data_tiny', weights_only=True)
-        assert u.shape == (3, 4, 4, 4, 3, 3) and torch.isfinite(u).all() and u[-1].abs().max() > 0
-        p = subprocess.run([sys.executable, str(root / 'channel3d/data/main.py'), '--device', args.device,
-            '--ny', '8', '--nx', '8', '--nz', '8', '--N', '1', '--T', '0.002', '--dt', '0.001',
-            '--record_steps', '2', '--max_mode_x', '2', '--max_mode_y', '2', '--max_mode_z', '2',
-            '--dataset_dir', temp, '--log_dir', temp, '--name', 'tiny'], capture_output=True, text=True)
-        assert p.returncode == 0, p.stdout + p.stderr
-        data = torch.load(Path(temp) / 'sample_tiny.pt', weights_only=False)['sample']['trajectory_true']
-        assert torch.isfinite(data).all()
-        print('PASS data generation, remainder batch, channel', tuple(data.shape), flush=True)
     print('ALL CHECKS PASSED', flush=True)

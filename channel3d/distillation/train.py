@@ -321,12 +321,7 @@ def train(
                 row["test_final_err"] = eval_results["test"]["final_err"]
                 row["test_mean_rollout_err"] = eval_results["test"]["mean_rollout_err"]
 
-            if "val" in eval_results:
-                monitor = eval_results["val"]["final_err"]
-            elif "test" in eval_results:
-                monitor = eval_results["test"]["final_err"]
-            else:
-                monitor = float(loss.item())
+            monitor = eval_results["val"]["final_err"]
 
             print(
                 "eval "
@@ -358,7 +353,7 @@ def train(
                     {
                         "config": vars(cfg),
                         "model_name": cfg.model_name,
-                        "monitor": "val_final_err" if "val" in eval_results else "test_final_err",
+                        "monitor": "val_final_err",
                         **best_payload,
                     },
                 )

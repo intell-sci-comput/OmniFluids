@@ -1,12 +1,8 @@
 cff-version: 1.2.0
-message: "If you use this software, please cite this version and the accompanying OmniFluids paper."
+message: "Please cite OmniFluids and the accompanying paper. Describe the code revision used."
 type: software
 title: "OmniFluids: code for Modeling Fluid Dynamics with Physics Pre-trained Operator Learning"
-version: 1.0.0
-date-released: 2026-12-02
-doi: 10.5281/zenodo.24724734
 repository-code: https://github.com/intell-sci-comput/OmniFluids
-url: https://doi.org/10.5281/zenodo.24724734
 authors:
   - family-names: Zhang
     given-names: Rui

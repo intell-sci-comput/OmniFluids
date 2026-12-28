@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import math
+
 from typing import Dict, Optional, Sequence, Union
 
 import torch
@@ -309,8 +309,6 @@ class ChannelKMMPhysicsLoss(nn.Module):
         Dyy_uz0_n = self._apply_y_matrix_1d(self.Dyy, uz0_n)
         Dyy_uz0_np1 = self._apply_y_matrix_1d(self.Dyy, uz0_np1)
 
-        # Zero-mode fields live on [B, T-1, Ny], so diffusion uses a reduced
-        # viscosity view instead of the full [B,1,1,1,1] broadcast shape.
         nu_zero = nu.view(u.shape[0], 1, 1)
         R_ux0 = (ux0_np1 - 0.5 * nu_zero * dt * Dyy_ux0_np1) - (ux0_n + 0.5 * nu_zero * dt * Dyy_ux0_n) - dt * cx0_ab
         R_uz0 = (uz0_np1 - 0.5 * nu_zero * dt * Dyy_uz0_np1) - (uz0_n + 0.5 * nu_zero * dt * Dyy_uz0_n) - dt * cz0_ab
@@ -361,5 +359,5 @@ class ChannelKMMPhysicsLoss(nn.Module):
 
 
 def to_kmm_trajectory(trajectory: torch.Tensor) -> torch.Tensor:
-    # [B, Ny, Nx, Nz, 3, T] -> [B, T, 3, Ny, Nx, Nz]
+
     return trajectory.permute(0, 5, 4, 1, 2, 3).contiguous()

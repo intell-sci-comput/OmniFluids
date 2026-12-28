@@ -14,19 +14,17 @@ import torch
 
 THIS_DIR = Path(__file__).resolve().parent
 CHANNEL3DV7_DIR = THIS_DIR.parent
-DATA_DIR = CHANNEL3DV7_DIR / "data"
-DEFAULT_DATASET_DIR = (DATA_DIR / "dataset_128_highre_re2k5k_t2_val_v1").resolve()
 
 try:
-    from .sampler import Init_generation  # type: ignore
+    from .sampler import Init_generation
 except ImportError:
     try:
-        from sampler import Init_generation  # type: ignore
+        from sampler import Init_generation
     except ImportError:
         _teacher_dir = str((CHANNEL3DV7_DIR / "pretrain").resolve())
         if _teacher_dir not in sys.path:
             sys.path.insert(0, _teacher_dir)
-        from sampler import Init_generation  # type: ignore
+        from sampler import Init_generation
 
 
 def setup_seed(seed: int) -> None:
@@ -91,7 +89,7 @@ def unwrap_sample_payload(payload: Any) -> Dict[str, Any]:
 
 
 def load_sample_file(path: Path, map_location: str | torch.device = "cpu") -> Dict[str, Any]:
-    payload = safe_torch_load(path, map_location=map_location)
+    payload = torch.load(path, map_location=map_location, mmap=True, weights_only=True)
     return unwrap_sample_payload(payload)
 
 
@@ -139,11 +137,6 @@ def coarsen_case_timepoints(case: Dict[str, Any], target_dt: float) -> Dict[str,
     out["student_rollout_dt"] = float(target_dt)
     out["student_step_gap"] = int(step_gap)
     return out
-
-
-def discover_latest_sample(dataset_dir: Path, split: str) -> Optional[Path]:
-    candidates = sorted(dataset_dir.glob(f"sample_{split}_*.pt"), key=lambda p: p.stat().st_mtime, reverse=True)
-    return candidates[0] if candidates else None
 
 
 def sample_log_uniform_viscosity(

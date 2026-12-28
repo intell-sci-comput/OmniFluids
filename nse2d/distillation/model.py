@@ -1,7 +1,7 @@
 import numpy as np
 import torch
-import copy
-import math
+
+
 import torch.nn as nn
 import torch.nn.functional as F
 from einops import rearrange
@@ -44,7 +44,6 @@ class SpectralConv2d_dy(nn.Module):
                 nn.init.xavier_normal_(param)
                 self.fourier_weight.append(param)
         self.backcast_ff = FeedForward(out_dim, factor, n_ff_layers, layer_norm)
-
 
     def forward(self, x, att):
         x = self.forward_fourier(x, att)
@@ -98,7 +97,6 @@ class OmniFluids2D(nn.Module):
                                      nn.GELU(), nn.Linear(128, 128),
                                      nn.GELU(), nn.Linear(128, self.K)))
 
-
         self.spectral_layers = nn.ModuleList([])
         for _ in range(n_layers):
             self.spectral_layers.append(SpectralConv2d_dy(self.K, in_dim=width,
@@ -151,7 +149,6 @@ class OmniFluids2D(nn.Module):
         return torch.cat((gridx, gridy), dim=-1).to(device)
 
 
-
 class Student2D(nn.Module):
     def __init__(self, s=256, K=4, T=10, modes=16, width=60, output_dim=40,
                  n_layers=16, factor=4, n_ff_layers=2, layer_norm=True):
@@ -176,7 +173,6 @@ class Student2D(nn.Module):
                                      nn.GELU(), nn.Linear(128, 128),
                                      nn.GELU(), nn.Linear(128, self.K)))
 
-
         self.spectral_layers = nn.ModuleList([])
         for _ in range(n_layers):
             self.spectral_layers.append(SpectralConv2d_dy(self.K, in_dim=width,
@@ -193,7 +189,7 @@ class Student2D(nn.Module):
                             )
 
     def forward(self, x, param, **kwargs):
-        batch_size, size = x.shape[0], x.shape[1]
+        batch_size = x.shape[0]
         x_o = x
         x = torch.cat((x, self.grid.repeat(batch_size, 1, 1, 1)), dim=-1)
         x = torch.cat((x, param), dim=-1)

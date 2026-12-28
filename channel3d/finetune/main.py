@@ -24,11 +24,9 @@ def _load_local_module(module_name: str, filename: str):
 try:
     from .model import ChannelFFNOTeacher, ChannelFFNOStudent
     from .tools import (
-        DEFAULT_DATASET_DIR,
         build_paths,
         coarsen_case_timepoints,
         count_parameters,
-        discover_latest_sample,
         infer_case_meta,
         load_sample_file,
         make_model_name,
@@ -44,11 +42,9 @@ except ImportError:
 
     ChannelFFNOTeacher = _model_mod.ChannelFFNOTeacher
     ChannelFFNOStudent = _model_mod.ChannelFFNOStudent
-    DEFAULT_DATASET_DIR = _tools_mod.DEFAULT_DATASET_DIR
     build_paths = _tools_mod.build_paths
     coarsen_case_timepoints = _tools_mod.coarsen_case_timepoints
     count_parameters = _tools_mod.count_parameters
-    discover_latest_sample = _tools_mod.discover_latest_sample
     infer_case_meta = _tools_mod.infer_case_meta
     load_sample_file = _tools_mod.load_sample_file
     make_model_name = _tools_mod.make_model_name
@@ -56,9 +52,6 @@ except ImportError:
     save_json = _tools_mod.save_json
     setup_seed = _tools_mod.setup_seed
     train = _train_mod.train
-
-
-DEFAULT_TEACHER_CKPT = (THIS_DIR.parent / "pretrain" / "model" / "teacher.pt").resolve()
 
 
 def parse_range(text: str) -> list[float]:
@@ -96,19 +89,6 @@ def str2bool(value):
     if text in {"0", "false", "f", "no", "n", "off"}:
         return False
     raise argparse.ArgumentTypeError(f"Invalid boolean value: {value}")
-
-
-def resolve_eval_path(explicit_path: str, dataset_dir: Path, split: str) -> str:
-    if explicit_path:
-        return str(Path(explicit_path).expanduser().resolve())
-    found = discover_latest_sample(dataset_dir, split)
-    return str(found.resolve()) if found is not None else ""
-
-
-def resolve_teacher_ckpt(explicit_path: str) -> Path:
-    if explicit_path:
-        return Path(explicit_path).expanduser().resolve()
-    return DEFAULT_TEACHER_CKPT
 
 
 def build_model_kwargs(source_cfg: dict, fallback_cfg) -> dict:
@@ -205,38 +185,29 @@ def load_student_initialization(student, ckpt_path: Path) -> None:
 def main(cfg) -> None:
     setup_seed(cfg.seed)
 
-    dataset_dir = Path(cfg.dataset_dir).expanduser().resolve()
-    cfg.val_sample_path = resolve_eval_path(cfg.val_sample_path, dataset_dir, "val")
-    cfg.test_sample_path = resolve_eval_path(cfg.test_sample_path, dataset_dir, "test")
-    cfg.teacher_ckpt = str(resolve_teacher_ckpt(cfg.teacher_ckpt))
+    root = Path(cfg.data_root).expanduser() / "Channel_3D" / "Re4000"
+    dataset_dir = Path(cfg.dataset_dir or root).expanduser().resolve()
+    cfg.dataset_dir = str(dataset_dir)
+    cfg.val_sample_path = cfg.val_sample_path or str(dataset_dir / "Channel_3D_val.pt")
+    cfg.test_sample_path = cfg.test_sample_path or str(dataset_dir / "Channel_3D_test.pt")
+    cfg.teacher_ckpt = str(Path(cfg.teacher_ckpt).expanduser().resolve())
     if cfg.init_student_ckpt:
         cfg.init_student_ckpt = str(Path(cfg.init_student_ckpt).expanduser().resolve())
 
     if cfg.train_mode == "dataset":
         cfg.train_sample_paths = parse_sample_paths(cfg.train_sample_paths)
         if not cfg.train_sample_paths:
-            train_auto = discover_latest_sample(dataset_dir, "train")
-            if train_auto is not None:
-                cfg.train_sample_paths = [str(train_auto.resolve())]
+            cfg.train_sample_paths = [str(dataset_dir / "Channel_3D_train.pt")]
 
-    reference_path = ""
-    for candidate in [cfg.val_sample_path, cfg.test_sample_path] + list(getattr(cfg, "train_sample_paths", [])):
-        if candidate:
-            reference_path = candidate
-            break
-
-    if reference_path:
-        reference_case = load_sample_file(Path(reference_path), map_location="cpu")
-        meta = infer_case_meta(reference_case)
-        cfg.ny = meta["ny"]
-        cfg.nx = meta["nx"]
-        cfg.nz = meta["nz"]
-        cfg.param_dim = meta["param_dim"]
-        cfg.Lx = meta["Lx"]
-        cfg.Lz = meta["Lz"]
-        cfg.eval_source_dt = meta["rollout_dt"]
-    else:
-        cfg.eval_source_dt = None
+    reference_case = load_sample_file(Path(cfg.val_sample_path), map_location="cpu")
+    meta = infer_case_meta(reference_case)
+    cfg.ny = meta["ny"]
+    cfg.nx = meta["nx"]
+    cfg.nz = meta["nz"]
+    cfg.param_dim = meta["param_dim"]
+    cfg.Lx = meta["Lx"]
+    cfg.Lz = meta["Lz"]
+    cfg.eval_source_dt = meta["rollout_dt"]
 
     if cfg.rollout_dt <= 0:
         raise ValueError("rollout_dt must be positive for student training.")
@@ -317,7 +288,7 @@ def main(cfg) -> None:
     eval_cases = {}
     if cfg.val_sample_path:
         eval_cases["val"] = coarsen_case_timepoints(
-            load_sample_file(Path(cfg.val_sample_path), map_location="cpu"),
+            reference_case,
             target_dt=cfg.rollout_dt,
         )
     if cfg.test_sample_path:
@@ -332,39 +303,40 @@ def main(cfg) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="V6 delta-normalized component finetuning for channel3dv7 fnounet.")
 
-    parser.add_argument("--dataset_dir", type=str, default=str(DEFAULT_DATASET_DIR), help="channel3dv7 dataset directory")
-    parser.add_argument("--train_mode", type=str, default="sampler", choices=["sampler", "dataset"])
-    parser.add_argument("--train_sample_paths", nargs="*", default=[], help="optional training sample_<name>.pt files")
-    parser.add_argument("--val_sample_path", type=str, default="", help="optional validation sample_<name>.pt")
-    parser.add_argument("--test_sample_path", type=str, default="", help="optional test sample_<name>.pt")
-    parser.add_argument("--teacher_ckpt", type=str, default=str(DEFAULT_TEACHER_CKPT), help="Pass the final teacher checkpoint (*-last.pt) from pretraining")
+    parser.add_argument("--data_root", default=str(THIS_DIR.parents[1] / "data"))
+    parser.add_argument("--dataset_dir", default="")
+    parser.add_argument("--train_mode", type=str, default='dataset', choices=["sampler", "dataset"])
+    parser.add_argument("--train_sample_paths", nargs="*", default=[], help="optional training Channel_3D_<split>.pt files")
+    parser.add_argument("--val_sample_path", type=str, default="", help="optional validation Channel_3D_<split>.pt")
+    parser.add_argument("--test_sample_path", type=str, default="", help="optional test Channel_3D_<split>.pt")
+    parser.add_argument("--teacher_ckpt", type=str, required=True, help="Pass the final teacher checkpoint (*-last.pt) from pretraining")
     parser.add_argument("--init_student_ckpt", type=str, default="", help="optional student checkpoint to finetune from")
 
-    parser.add_argument("--file_name", type=str, default="channel3dv7_finetune_fnounetv6_delta_balanced", help="log grouping name")
-    parser.add_argument("--device", type=str, default="cuda:0", help="training device")
-    parser.add_argument("--device_test", type=str, default="cuda:1", help="evaluation device")
+    parser.add_argument("--file_name", type=str, default='channel3d_finetune', help="log grouping name")
+    parser.add_argument("--device", type=str, default='cuda:0', help="training device")
+    parser.add_argument("--device_test", type=str, default='cuda:0', help="evaluation device")
     parser.add_argument("--seed", type=int, default=0, help="random seed")
 
     parser.add_argument("--ny", type=int, default=128)
     parser.add_argument("--nx", type=int, default=128)
     parser.add_argument("--nz", type=int, default=64)
     parser.add_argument("--param_dim", type=int, default=3)
-    parser.add_argument("--Lx", type=float, default=2.0 * 3.141592653589793)
-    parser.add_argument("--Lz", type=float, default=1.0 * 3.141592653589793)
+    parser.add_argument("--Lx", type=float, default=6.283185307179586)
+    parser.add_argument("--Lz", type=float, default=3.141592653589793)
 
-    parser.add_argument("--modes_x", type=int, default=64)
-    parser.add_argument("--modes_y", type=int, default=64)
-    parser.add_argument("--modes_z", type=int, default=64)
-    parser.add_argument("--width", type=int, default=48)
-    parser.add_argument("--n_layers", type=int, default=4)
+    parser.add_argument("--modes_x", type=int, default=48)
+    parser.add_argument("--modes_y", type=int, default=48)
+    parser.add_argument("--modes_z", type=int, default=48)
+    parser.add_argument("--width", type=int, default=52)
+    parser.add_argument("--n_layers", type=int, default=6)
     parser.add_argument("--factor", type=int, default=4)
     parser.add_argument("--n_ff_layers", type=int, default=2)
     parser.add_argument("--update_scale", type=float, default=0.25)
     parser.add_argument("--output_steps", type=int, default=1, help="student internal temporal slices within 1.0s rollout")
-    parser.add_argument("--time_parameterization", type=str, default="component_rational_lift_tanh")
-    parser.add_argument("--lift_target_y1", type=float, default=1e-4)
-    parser.add_argument("--lift_target_y1_tangent", type=float, default=1e-3)
-    parser.add_argument("--lift_target_y1_normal", type=float, default=5e-5)
+    parser.add_argument("--time_parameterization", type=str, default='component_rational_lift_tanh')
+    parser.add_argument("--lift_target_y1", type=float, default=0.0001)
+    parser.add_argument("--lift_target_y1_tangent", type=float, default=0.001)
+    parser.add_argument("--lift_target_y1_normal", type=float, default=5e-05)
     parser.add_argument("--lift_blend_lambda", type=float, default=0.1)
     parser.add_argument("--projected_residual_scale", type=float, default=0.05)
     parser.add_argument("--legacy_branch_scale", type=float, default=1.0)
@@ -376,15 +348,15 @@ if __name__ == "__main__":
     parser.add_argument("--use_delta_refiner", type=str2bool, default=False)
     parser.add_argument("--enforce_wall", type=str2bool, default=True)
     parser.add_argument("--use_unet_branch", type=str2bool, default=True)
-    parser.add_argument("--unet_base_channels", type=int, default=20)
+    parser.add_argument("--unet_base_channels", type=int, default=48)
     parser.add_argument("--unet_kernel_size", type=int, default=3)
-    parser.add_argument("--unet_y_padding_mode", type=str, default="replicate")
+    parser.add_argument("--unet_y_padding_mode", type=str, default='replicate')
     parser.add_argument("--unet_scale", type=float, default=1.0)
     parser.add_argument("--unet_zero_init", type=str2bool, default=True)
     parser.add_argument(
         "--unet_bc_mode",
         type=str,
-        default="component_rational_lift",
+        default='component_rational_lift',
         choices=[
             "none",
             "identity",
@@ -400,27 +372,27 @@ if __name__ == "__main__":
             "component_rational_lift",
         ],
     )
-    parser.add_argument("--unet_lift_target_y1", type=float, default=1e-4)
-    parser.add_argument("--unet_lift_target_y1_tangent", type=float, default=1e-3)
-    parser.add_argument("--unet_lift_target_y1_normal", type=float, default=5e-5)
+    parser.add_argument("--unet_lift_target_y1", type=float, default=0.0001)
+    parser.add_argument("--unet_lift_target_y1_tangent", type=float, default=0.001)
+    parser.add_argument("--unet_lift_target_y1_normal", type=float, default=5e-05)
 
-    parser.add_argument("--batch_size", type=int, default=2)
-    parser.add_argument("--num_iterations", type=int, default=2000)
-    parser.add_argument("--lr", type=float, default=2e-3)
+    parser.add_argument("--batch_size", type=int, default=1)
+    parser.add_argument("--num_iterations", type=int, default=3000)
+    parser.add_argument("--lr", type=float, default=0.0005)
     parser.add_argument("--weight_decay", type=float, default=0.0)
     parser.add_argument("--grad_clip", type=float, default=1.0)
     parser.add_argument("--pct_start", type=float, default=0.1)
     parser.add_argument("--div_factor", type=float, default=25.0)
-    parser.add_argument("--final_div_factor", type=float, default=1.0e4)
+    parser.add_argument("--final_div_factor", type=float, default=10000.0)
     parser.add_argument("--log_every", type=int, default=20)
     parser.add_argument("--eval_every", type=int, default=100)
     parser.add_argument("--eval_batch_size", type=int, default=1)
-    parser.add_argument("--repeat_updates", type=int, default=10, help="number of student optimizer updates on the same sampled case")
+    parser.add_argument("--repeat_updates", type=int, default=1, help="number of student optimizer updates on the same sampled case")
     parser.add_argument("--save_last_checkpoint", type=str2bool, default=False)
     parser.add_argument(
         "--activation_checkpoint",
         type=str2bool,
-        default=False,
+        default=True,
         help="recompute student rollout forward activations during backward to reduce memory",
     )
     parser.add_argument("--train_rollout_steps", type=int, default=4, help="maximum autoregressive steps in dataset loss")
@@ -434,7 +406,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--rollout_schedule",
         type=str,
-        default="0:1,300:2,1000:4",
+        default='0:1,300:2,1000:4',
         help="dataset curriculum schedule like '0:1,300:2,1000:4'",
     )
     parser.add_argument(
@@ -446,31 +418,31 @@ if __name__ == "__main__":
     parser.add_argument(
         "--train_time_min",
         type=float,
-        default=None,
+        default=4.0,
         help="optional minimum physical start time for sampled dataset training windows",
     )
     parser.add_argument(
         "--train_time_max",
         type=float,
-        default=None,
+        default=8.0,
         help="optional maximum physical final time for sampled dataset training windows",
     )
     parser.add_argument(
         "--eval_time_min",
         type=float,
-        default=None,
+        default=4.0,
         help="optional minimum physical time for validation/test rollout evaluation",
     )
     parser.add_argument(
         "--eval_time_max",
         type=float,
-        default=None,
+        default=8.0,
         help="optional maximum physical time for validation/test rollout evaluation",
     )
     parser.add_argument(
         "--loss_mode",
         type=str,
-        default="component_rel_rmse",
+        default='component_delta_rel_rmse',
         choices=["global_rmse", "component_rmse", "component_rel_rmse", "component_delta_rel_rmse"],
         help=(
             "global_rmse keeps the old all-channel RMSE; component_rmse averages u/v/w RMSE; "
@@ -481,39 +453,39 @@ if __name__ == "__main__":
     parser.add_argument(
         "--component_loss_weights",
         type=str,
-        default="1,1,1",
+        default='1.0,1.0,1.0',
         help="comma-separated u,v,w weights used by component loss modes",
     )
     parser.add_argument(
         "--component_loss_scale_floor",
         type=float,
-        default=1.0e-3,
+        default=0.001,
         help="minimum target RMS scale in component_rel_rmse to avoid exploding tiny-component losses",
     )
     parser.add_argument(
         "--component_delta_loss_scale_floor",
         type=float,
-        default=1.0e-3,
+        default=0.001,
         help="minimum true increment RMS scale in component_delta_rel_rmse",
     )
     parser.add_argument(
         "--component_loss_eps",
         type=float,
-        default=1.0e-12,
+        default=1e-12,
         help="epsilon inside root-MSE component loss",
     )
     parser.add_argument(
         "--monitor_metric",
         type=str,
-        default="component_mean_final_err",
+        default='component_mean_final_err',
         choices=["global_final_err", "component_mean_final_err"],
         help="checkpoint selection metric; component_mean_final_err balances u/v/w final relative errors",
     )
 
-    parser.add_argument("--rollout_dt", type=float, default=0.2, help="physical time covered by one student rollout")
+    parser.add_argument("--rollout_dt", type=float, default=0.5, help="physical time covered by one student rollout")
     parser.add_argument("--teacher_rollout_dt", type=float, default=0.1, help="physical time covered by one teacher inference step")
 
-    parser.add_argument("--re_range", type=str, default="[2000.0, 4000.0]", help="JSON list [Re_min, Re_max]")
+    parser.add_argument("--re_range", type=str, default='[2000.0, 4000.0]', help="JSON list [Re_min, Re_max]")
     parser.add_argument("--ubulk_min", type=float, default=0.28)
     parser.add_argument("--ubulk_max", type=float, default=0.36)
     parser.add_argument("--pressure_grad", type=float, default=0.05)
@@ -522,7 +494,7 @@ if __name__ == "__main__":
     parser.add_argument("--max_mode_x", type=int, default=4)
     parser.add_argument("--max_mode_y", type=int, default=4)
     parser.add_argument("--max_mode_z", type=int, default=4)
-    parser.add_argument("--profile_kind", type=str, default="parabolic", choices=["parabolic", "powerlaw"])
+    parser.add_argument("--profile_kind", type=str, default='parabolic', choices=["parabolic", "powerlaw"])
     parser.add_argument("--modes_y_grf", type=int, default=4, help="legacy alias; max_mode_y takes precedence")
     parser.add_argument("--alpha", type=float, default=4.0)
     parser.add_argument("--tau", type=float, default=5.0)
@@ -532,16 +504,6 @@ if __name__ == "__main__":
     parser.add_argument("--target_perturb_rms", type=float, default=None)
     parser.add_argument("--target_perturb_ratio", type=float, default=0.08)
 
-    defaults = json.loads((THIS_DIR / "config.json").read_text())
-    for key in ("dataset_dir", "val_sample_path", "test_sample_path"):
-        if defaults.get(key):
-            defaults[key] = str(THIS_DIR.parent / defaults[key])
-    if defaults.get("train_sample_paths"):
-        defaults["train_sample_paths"] = [str(THIS_DIR.parent / p) for p in defaults["train_sample_paths"]]
-    if defaults.get("extra_eval_cases_json"):
-        defaults["extra_eval_cases_json"] = json.dumps({k: str(THIS_DIR.parent / p)
-            for k, p in json.loads(defaults["extra_eval_cases_json"]).items()})
-    parser.set_defaults(**defaults)
     cfg = parser.parse_args()
     cfg.re_range = parse_range(cfg.re_range)
     cfg.component_loss_weights = parse_component_weights(cfg.component_loss_weights)

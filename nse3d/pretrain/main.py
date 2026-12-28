@@ -9,17 +9,21 @@ from model import FFNO3d
 from tools import param_flops, setup_seed
 from train import train
 
-
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Physics-only pretraining for periodic 3D NSE')
-    parser.add_argument('--data_path', default=str(Path(__file__).resolve().parents[1] / 'data'))
-    parser.add_argument('--data_name', default='_multi')
+    parser.add_argument(
+        '--data_root',
+        '--data_path',
+        dest='data_path',
+        default=str(Path(__file__).resolve().parents[2] / 'data'),
+    )
+    parser.add_argument('--data_name', default='Multi')
     parser.add_argument('--file_name', default='search_param')
     parser.add_argument('--device', default='cuda:0')
     parser.add_argument('--device_test', default=None)
     parser.add_argument('--seed', type=int, default=0)
     parser.add_argument('--modes', type=int, default=64)
-    parser.add_argument('--width', type=int, default=40)
+    parser.add_argument('--width', type=int, default=60)
     parser.add_argument('--n_layers', type=int, default=6)
     parser.add_argument('--input_dim', type=int, default=25)
     parser.add_argument('--size', type=int, default=128)
@@ -31,7 +35,6 @@ if __name__ == '__main__':
     parser.add_argument('--weight_decay', type=float, default=0.0)
     parser.add_argument('--num_iterations', type=int, default=20000)
     cfg = parser.parse_args()
-    cfg.data_path = str(Path(cfg.data_path).expanduser().resolve()) + '/'
     cfg.device_test = cfg.device_test or cfg.device
     setup_seed(cfg.seed)
     torch.set_num_threads(4)
@@ -44,7 +47,8 @@ if __name__ == '__main__':
     with (log / (cfg.model_name + '.csv')).open('x') as stream, redirect_stdout(stream):
         for key, value in vars(cfg).items():
             print(f'{key}: {value}')
-        net = FFNO3d(K=cfg.K, T=cfg.T, modes=cfg.modes, width=cfg.width,
-                     input_dim=cfg.input_dim, n_layers=cfg.n_layers)
+        net = FFNO3d(
+            K=cfg.K, T=cfg.T, modes=cfg.modes, width=cfg.width, input_dim=cfg.input_dim, n_layers=cfg.n_layers
+        )
         param_flops(net)
         train(cfg, net)

@@ -4,9 +4,9 @@ import copy
 import csv
 import importlib.util
 import math
-import time
+
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 import torch
 
@@ -268,8 +268,6 @@ def train(cfg, model: ChannelFFNOTeacher, artifacts: Dict[str, Path], eval_cases
 
     _write_history_header(artifacts["history_csv"])
 
-    best_metric = float("inf")
-    best_payload: Dict[str, Any] = {}
     printed_param_stats = False
 
     for step in range(cfg.num_iterations + 1):
@@ -386,18 +384,6 @@ def train(cfg, model: ChannelFFNOTeacher, artifacts: Dict[str, Path], eval_cases
                     row["test_final_err"] = eval_results[name]["final_err"]
                     row["test_mean_rollout_err"] = eval_results[name]["mean_rollout_err"]
 
-            if "val" in eval_results:
-                monitor = eval_results["val"]["final_err"]
-            elif "test" in eval_results:
-                monitor = eval_results["test"]["final_err"]
-            elif getattr(cfg, "monitor_eval_case", "") and cfg.monitor_eval_case in eval_results:
-                monitor = eval_results[cfg.monitor_eval_case]["final_err"]
-            elif eval_results:
-                first_name = next(iter(eval_results.keys()))
-                monitor = eval_results[first_name]["final_err"]
-            else:
-                monitor = float(total.item())
-
             print(
                 "eval "
                 + " ".join(
@@ -411,48 +397,21 @@ def train(cfg, model: ChannelFFNOTeacher, artifacts: Dict[str, Path], eval_cases
             for name, metrics in eval_results.items():
                 _print_eval_timeseries(name, metrics)
 
-            if monitor < best_metric:
-                best_metric = monitor
-                best_payload = {
-                    "iter": step,
-                    "best_metric": best_metric,
-                    "train_loss": float(total.item()),
-                    "loss_terms": {k: float(v.item()) for k, v in loss_terms.items()},
-                    "eval": eval_results,
-                }
-                _save_checkpoint(
-                    artifacts["best_ckpt"],
-                    model,
-                    {
-                        "config": vars(cfg),
-                        "model_name": cfg.model_name,
-                        "monitor": "val_final_err" if "val" in eval_results else "test_final_err",
-                        **best_payload,
-                    },
-                )
-
         _append_history(artifacts["history_csv"], row)
 
-    _save_checkpoint(
-        artifacts["last_ckpt"],
-        model,
-        {
-            "config": vars(cfg),
-            "model_name": cfg.model_name,
-            "iter": cfg.num_iterations,
-            "best_metric": best_metric,
-            "best_payload": best_payload,
-        },
-    )
-
-    summary = {
+    checkpoint = artifacts["last_ckpt"]
+    _save_checkpoint(checkpoint, model, {
+        "config": vars(cfg),
         "model_name": cfg.model_name,
-        "best_metric": best_metric,
-        "best_checkpoint": str(artifacts["best_ckpt"].resolve()),
-        "last_checkpoint": str(artifacts["last_ckpt"].resolve()),
+        "iter": step,
+        "train_loss": row["train_loss"],
+        "eval": eval_results,
+    })
+    save_json(artifacts["summary_json"], {
+        "model_name": cfg.model_name,
+        "iter": step,
+        "last_checkpoint": str(checkpoint.resolve()),
         "history_csv": str(artifacts["history_csv"].resolve()),
-        "eval_splits": list(eval_cases.keys()),
-    }
-    if best_payload:
-        summary["best_payload"] = best_payload
-    save_json(artifacts["summary_json"], summary)
+        "eval_splits": list(eval_cases),
+    })
+    print(f"Saved {checkpoint}", flush=True)

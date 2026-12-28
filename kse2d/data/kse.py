@@ -23,19 +23,16 @@ def ks_2d_rk4(u0, T, param, dt=1e-3, record_steps=100):
     steps = math.ceil(T / dt)
     save_every = steps // record_steps
 
-    # Wavenumbers
     k_max = N/2
     kx = 1/4 * torch.fft.fftfreq(N, d=1.0 / N).to(device)
     ky = 1/4 * torch.fft.fftfreq(N, d=1.0 / N).to(device)
     kx, ky = torch.meshgrid(kx, ky, indexing="ij")
 
-    # Spectral operators
     lap = -(kx ** 2 + ky ** 2)
     lap2 = lap ** 2
-    L = lap + lap2  # Linear operator
+    L = lap + lap2
     L = - L[None, :] * param[:, 0].reshape(batch, 1, 1)
 
-    # Initialize
     u_h = torch.fft.fft2(u0)
     sol = torch.zeros(batch, N, N, record_steps+1, device='cpu')
     sol[..., 0] = u0

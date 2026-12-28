@@ -1,7 +1,7 @@
 import numpy as np
 import torch
-import copy
-import math
+
+
 import torch.nn as nn
 import torch.nn.functional as F
 from einops import rearrange
@@ -49,7 +49,7 @@ class SpectralConv3d(nn.Module):
             self.backcast_ff = FeedForward(out_dim, factor, n_ff_layers, layer_norm)
 
     def forward(self, x):
-        # x.shape == [batch_size, grid_size, grid_size, in_dim]
+
         x = self.forward_fourier(x)
         b = self.backcast_ff(x)
         return b
@@ -95,7 +95,6 @@ class SpectralConv3d_dy(nn.Module):
                 nn.init.xavier_normal_(param)
                 self.fourier_weight.append(param)
         self.backcast_ff = FeedForward(out_dim, factor, n_ff_layers, layer_norm)
-
 
     def forward(self, x, att):
         x = self.forward_fourier(x, att)
@@ -145,8 +144,6 @@ class FFNO3d(nn.Module):
         self.K = K
         self.T = T
 
-
-        # 核心模块
         self.fc0 = nn.Sequential(nn.Linear(7, 4*self.width), nn.GELU(), nn.Linear(4*self.width, self.width))
 
         self.f_nu = nn.ModuleList([])
@@ -154,7 +151,6 @@ class FFNO3d(nn.Module):
             self.f_nu.append(nn.Sequential(nn.Linear(1, 128),
                                      nn.GELU(), nn.Linear(128, 128),
                                      nn.GELU(), nn.Linear(128, self.K)))
-
 
         self.spectral_layers = nn.ModuleList([])
         for _ in range(n_layers):
@@ -179,9 +175,9 @@ class FFNO3d(nn.Module):
         grid = self.get_grid(x.shape, x.device)
         x = torch.cat((x, nu.reshape(-1, 1, 1, 1, 1) * torch.ones(batch_size, size, size, size, 1).to(x.device)), dim=-1)
         x = torch.cat((x, grid), dim=-1)
-        # 下采样
+
         x = self.fc0(x)
-        # 核心模块
+
         nu = nu.reshape(batch_size, 1)
         for i in range(self.n_layers):
             fc = self.f_nu[i]

@@ -23,7 +23,7 @@ def _cheb_diff_matrix(n, device=None, dtype=torch.float32):
 
 
 def _dy(field, D1):
-    # field: [B, Ny, Nx, Nz]
+
     b, ny = field.shape[0], field.shape[1]
     x = field.reshape(b, ny, -1)
     out = torch.einsum('ij,bjk->bik', D1.to(field.device, field.dtype), x)
@@ -70,7 +70,7 @@ def _ifft_xz(field_hat):
 
 
 def _apply_matrix_to_hat(field_hat, M):
-    # field_hat: [Ny, Nx, Nz], M: [Nx*Nz, Ny, Ny]
+
     ny, nx, nz = field_hat.shape
     vec = field_hat.permute(1, 2, 0).reshape(nx * nz, ny)
     out = torch.matmul(M.to(vec.dtype), vec.unsqueeze(-1)).squeeze(-1)
@@ -78,7 +78,7 @@ def _apply_matrix_to_hat(field_hat, M):
 
 
 def _solve_batched_hat(rhs_hat, A):
-    # rhs_hat: [Ny, Nx, Nz], A: [Nx*Nz, Ny, Ny]
+
     ny, nx, nz = rhs_hat.shape
     rhs = rhs_hat.permute(1, 2, 0).reshape(nx * nz, ny).contiguous()
     sol = torch.linalg.solve(A.to(rhs.dtype), rhs.unsqueeze(-1)).squeeze(-1)
@@ -86,12 +86,12 @@ def _solve_batched_hat(rhs_hat, A):
 
 
 def _solve_1d(rhs, A):
-    # rhs: [Ny] complex, A: [Ny, Ny] real/complex
+
     return torch.linalg.solve(A.to(rhs.dtype), rhs.unsqueeze(-1)).squeeze(-1)
 
 
 def _apply_real_matrix_y(M, field_hat):
-    # M: [Ny, Ny] real, field_hat: [Ny, Nx, Nz] complex/real
+
     return torch.einsum('ij,jkl->ikl', M.to(device=field_hat.device, dtype=field_hat.dtype), field_hat)
 
 
@@ -134,14 +134,12 @@ def _factorize_real_matrix(A):
 def _build_kmm_linear_cache(ny, nx, nz, D1, D2, D4, nu, dt, k2, mode_groups, unique_k2, device, dtype):
     eye = torch.eye(ny, device=device, dtype=dtype)
 
-    # Mean-mode Helmholtz for tangential velocities (Dirichlet at the walls)
     A0 = eye - 0.5 * nu * dt * D2
     A0[0, :] = 0.0
     A0[0, 0] = 1.0
     A0[-1, :] = 0.0
     A0[-1, -1] = 1.0
 
-    # Impose v=0 and dv/dy=0 at both walls.
     D1c = D1.to(device=device, dtype=dtype)
     e0 = torch.zeros(ny, device=device, dtype=dtype)
     e0[0] = 1.0
@@ -194,7 +192,7 @@ def _build_kmm_linear_cache(ny, nx, nz, D1, D2, D4, nu, dt, k2, mode_groups, uni
 
 
 def _reconstruct_from_v_eta(v_hat, eta_hat, D1, kx, kz, zero_mode, ux0_hat, uz0_hat):
-    # v_hat, eta_hat: [Ny, Nx, Nz]
+
     ny, nx, nz = v_hat.shape
     device = v_hat.device
     dtype = v_hat.real.dtype
@@ -215,7 +213,6 @@ def _reconstruct_from_v_eta(v_hat, eta_hat, D1, kx, kz, zero_mode, ux0_hat, uz0_
         kz.view(1, 1, nz) * dvdy_hat + kx.view(1, nx, 1) * eta_hat
     ) * inv_k2.view(1, nx, nz)
 
-    # Mean (kx, kz) = (0, 0) mode handled separately, exactly as in KMM spirit.
     ux_hat[:, 0, 0] = ux0_hat
     uz_hat[:, 0, 0] = uz0_hat
     v_hat[:, 0, 0] = 0.0
@@ -266,9 +263,7 @@ def navier_stokes_3d(
 
     device = velocity_x.device
     output_dtype = velocity_x.dtype
-    # spectralDNS/KMM runs in double precision; we mirror that internally even
-    # if the caller provides float32 tensors. This greatly improves the
-    # enforcement of the Chebyshev wall constraints and reduces divergence drift.
+
     work_dtype = torch.float64 if output_dtype != torch.float64 else output_dtype
 
     velocity_x = velocity_x.to(work_dtype)
@@ -287,7 +282,6 @@ def navier_stokes_3d(
     k2 = kx.view(nx, 1) ** 2 + kz.view(1, nz) ** 2
     unique_k2, mode_groups = _build_mode_groups(k2)
 
-    # 2/3-rule filter on the two periodic directions (compact and robust).
     mx = (2.0 / 3.0) * (nx // 2)
     mz = (2.0 / 3.0) * (nz // 2)
     ix = torch.fft.fftfreq(nx, d=1.0 / nx, device=device).abs() <= mx
@@ -333,7 +327,7 @@ def navier_stokes_3d(
         )
 
     for j in range(steps):
-        # Nonlinear term in vortex form, matching the default KMM choice.
+
         wx, wy, wz = _curl(ux, uy, uz, D1, kx, kz)
         cx = uy * wz - uz * wy
         cy = uz * wx - ux * wz
@@ -374,7 +368,6 @@ def navier_stokes_3d(
             cache = linear_caches[b]
             nu = cache['nu']
 
-            # KMM-like forcing terms for the primary variables.
             s_hat = 1j * kx.view(1, nx, 1) * cx_ab[b] + 1j * kz.view(1, 1, nz) * cz_ab[b]
             f_v = -k2.view(1, nx, nz) * cy_ab[b]
             f_v = f_v - torch.einsum(
@@ -384,7 +377,6 @@ def navier_stokes_3d(
             )
             f_eta = 1j * kz.view(1, 1, nz) * cx_ab[b] - 1j * kx.view(1, nx, 1) * cz_ab[b]
 
-            # Advance eta with CN Helmholtz, eta|walls = 0.
             D2_eta = _apply_real_matrix_y(D2, eta_hat_n[b])
             rhs_eta = eta_hat_n[b] + 0.5 * nu * delta_t * (D2_eta - k2.view(1, nx, nz) * eta_hat_n[b])
             rhs_eta = rhs_eta + delta_t * f_eta
@@ -393,8 +385,6 @@ def navier_stokes_3d(
             eta_hat_np1 = _solve_grouped_lu(rhs_eta, cache['mode_groups'], cache['lu_eta'], cache['piv_eta'])
             eta_hat_np1[:, 0, 0] = 0.0
 
-            # Advance wall-normal velocity with CN biharmonic,
-            # v=0 and dv/dy=0 at both walls.
             D2_v = _apply_real_matrix_y(D2, v_hat_n[b])
             D4_v = _apply_real_matrix_y(D4, v_hat_n[b])
             rhs_v = D2_v - k2.view(1, nx, nz) * v_hat_n[b]
@@ -411,7 +401,6 @@ def navier_stokes_3d(
             v_hat_np1 = _solve_grouped_lu(rhs_v, cache['mode_groups'], cache['lu_v'], cache['piv_v'])
             v_hat_np1[:, 0, 0] = 0.0
 
-            # Mean-mode tangential velocities, solved separately as in KMM.
             ux0_n = ux_hat_n[b, :, 0, 0]
             uz0_n = uz_hat_n[b, :, 0, 0]
             cx0_ab = cx_ab[b, :, 0, 0]

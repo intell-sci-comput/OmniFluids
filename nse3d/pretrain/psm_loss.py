@@ -1,6 +1,6 @@
 import torch
-import math
-import numpy as np
+
+
 EPS = 1e-7
 
 
@@ -16,7 +16,7 @@ def cross_product(a_x, a_y, a_z, b_x, b_y, b_z):
 
 
 def PSM_NS_vorticity(v_x, v_y, v_z, visc, t_interval):
-    # v_x.shape = [batch_size, s, s, s, T]
+
     s = v_x.size(1)
     dt = t_interval / (v_x.shape[-1] - 1)
     device = v_x.device
@@ -26,9 +26,8 @@ def PSM_NS_vorticity(v_x, v_y, v_z, visc, t_interval):
     ky = torch.fft.fftfreq(s, d=1.0 / s, device=device).view(1, 1, -1, 1, 1)
     kz = torch.fft.rfftfreq(s, d=1.0 / s, device=device).view(1, 1, 1, -1, 1)
     k_squared = kx**2 + ky**2 + kz**2
-    k_squared[k_squared == 0] = 1.0  # Avoid division by zero
+    k_squared[k_squared == 0] = 1.0
 
-    # Fourier transform of velocity
     v_x_fft = torch.fft.rfftn(v_x, dim=(1, 2, 3))
     v_y_fft = torch.fft.rfftn(v_y, dim=(1, 2, 3))
     v_z_fft = torch.fft.rfftn(v_z, dim=(1, 2, 3))
@@ -55,9 +54,9 @@ def PSM_NS_vorticity(v_x, v_y, v_z, visc, t_interval):
 
     dv_x, dv_y, dv_z = v_x[..., 1:] - v_x[..., :-1], v_y[..., 1:] - v_y[..., :-1], v_z[..., 1:] - v_z[..., :-1]
     dv_x, dv_y, dv_z = dv_x / dt, dv_y / dt, dv_z / dt
-    #Dv_x, Dv_y, Dv_z = dv_x - rhs_x[..., :-1], dv_y - rhs_y[..., :-1], dv_z - rhs_z[..., :-1]
+
     Dv_x, Dv_y, Dv_z = dv_x - 0.5*(rhs_x[..., :-1]+rhs_x[..., 1:]), dv_y - 0.5*(rhs_y[..., :-1]+rhs_y[..., 1:]), dv_z - 0.5*(rhs_z[..., :-1]+rhs_z[..., 1:])
-    #Dv_x, Dv_y, Dv_z = dv_x - 0.5*(rhs_x[..., :-1]+rhs_x[..., 1:])*dt, dv_y - 0.5*(rhs_y[..., :-1]+rhs_y[..., 1:])*dt, dv_z - 0.5*(rhs_z[..., :-1]+rhs_z[..., 1:])*dt
+
     return Dv_x, Dv_y, Dv_z
 
 

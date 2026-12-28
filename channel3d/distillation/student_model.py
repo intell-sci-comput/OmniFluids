@@ -105,7 +105,7 @@ class XZPeriodicConv3d(nn.Module):
                 nn.init.zeros_(self.conv.bias)
 
     def _pad(self, x: torch.Tensor) -> torch.Tensor:
-        # x: [B, C, Ny, Nx, Nz]
+
         if self.pad_x > 0 or self.pad_z > 0:
             x = F.pad(
                 x,
@@ -120,7 +120,7 @@ class XZPeriodicConv3d(nn.Module):
         return x
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # x: [B, Ny, Nx, Nz, C]
+
         out_dtype = x.dtype
         x_work = x.float().permute(0, 4, 1, 2, 3).contiguous()
         out = self.conv(self._pad(x_work))
@@ -231,7 +231,7 @@ class ShallowUNetDelta(nn.Module):
 
     @staticmethod
     def _resize_like(x: torch.Tensor, ref: torch.Tensor) -> torch.Tensor:
-        # x, ref: [B, Ny, Nx, Nz, C]
+
         size = tuple(int(v) for v in ref.shape[1:4])
         x_cf = x.permute(0, 4, 1, 2, 3).contiguous()
         x_cf = F.interpolate(x_cf, size=size, mode="trilinear", align_corners=False)
@@ -274,7 +274,7 @@ class SpectralConvXZ(nn.Module):
         return torch.einsum("bixz,ioxz->boxz", x_ft, torch.view_as_complex(weight))
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # x: [B, Ny, Nx, Nz, C]
+
         out_dtype = x.dtype
         b, ny, nx, nz, c = x.shape
         x_work = x.float().permute(0, 1, 4, 2, 3).reshape(b * ny, c, nx, nz)
@@ -320,7 +320,7 @@ class SpectralConvYCheb(nn.Module):
         return basis.contiguous(), analysis.contiguous()
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # x: [B, Ny, Nx, Nz, C]
+
         out_dtype = x.dtype
         b, ny, nx, nz, c = x.shape
         if ny != self.ny:
@@ -589,7 +589,7 @@ class ChannelFFNOTeacher(nn.Module):
         return lift
 
     def _delta_bc_mask(self, delta: torch.Tensor) -> torch.Tensor:
-        # delta: [B, Ny, Nx, Nz, 3, T]
+
         mode = self.unet_bc_mode
         device = delta.device
         dtype = delta.dtype

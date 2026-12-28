@@ -86,7 +86,7 @@ class XZPeriodicConv3d(nn.Module):
                 nn.init.zeros_(self.conv.bias)
 
     def _pad(self, x: torch.Tensor) -> torch.Tensor:
-        # x: [B, C, Ny, Nx, Nz]
+
         if self.pad_x > 0 or self.pad_z > 0:
             x = F.pad(x, (self.pad_z, self.pad_z, self.pad_x, self.pad_x, 0, 0), mode="circular")
         if self.pad_y > 0:
@@ -97,7 +97,7 @@ class XZPeriodicConv3d(nn.Module):
         return x
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # x: [B, Ny, Nx, Nz, C]
+
         out_dtype = x.dtype
         h = x.float().permute(0, 4, 1, 2, 3).contiguous()
         h = self._pad(h)
@@ -575,7 +575,7 @@ class ChannelFFNOTeacher(nn.Module):
         elif kind in {"rational", "exponential"}:
             if target_y1 is None:
                 target_y1 = self.lift_target_y1
-            # r is the desired lift value at the first off-wall Cheb point.
+
             r = float(max(min(float(target_y1), 0.999), 1.0e-12))
             s1 = legacy[:, 1:2, :1, :1, :].detach().clamp_min(1.0e-30)
             if kind == "rational":
@@ -628,7 +628,7 @@ class ChannelFFNOTeacher(nn.Module):
         return mask.unsqueeze(-1)
 
     def _project_y_bc(self, delta: torch.Tensor) -> torch.Tensor:
-        # delta: [B, Ny, Nx, Nz, C, T]. Applies the same projector to all components.
+
         p = self.bc_projector.to(device=delta.device, dtype=delta.dtype)
         return torch.einsum("ij,bjxzct->bixzct", p, delta)
 
@@ -642,7 +642,7 @@ class ChannelFFNOTeacher(nn.Module):
             wall_value = self.wall_value.to(device=pred.device, dtype=pred.dtype)
         pred = pred * mask + wall_value * (1.0 - mask)
         if self.use_v_bc_projector:
-            # Optional: also enforce v=0 and D_y v=0 at walls in the discrete Cheb sense.
+
             p = self.bc_projector.to(device=pred.device, dtype=pred.dtype)
             v = pred[:, :, :, :, 1, :]
             wall_v = wall_value[:, :, :, :, 1, :]
@@ -731,5 +731,4 @@ class ChannelFFNOTeacher(nn.Module):
         return pred
 
 
-# Backward-compatible alias for existing training / analysis pipelines.
 ChannelFFNOFinetune = ChannelFFNOTeacher

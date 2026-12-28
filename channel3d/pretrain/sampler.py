@@ -78,7 +78,6 @@ class Init_generation(object):
         self.theta = torch.arccos(self.y.clamp(-1.0, 1.0))
         self.wall = ((1.0 - self.y ** 2).clamp_min(0.0) ** 2).view(1, self.ny, 1, 1)
 
-        # Keep these attributes so the class still resembles your periodic sampler.
         self.alpha = alpha
         self.tau = tau
         self.sigma = sigma
@@ -104,7 +103,7 @@ class Init_generation(object):
         return x, D
 
     def dy(self, field):
-        # field: [B, Ny, Nx, Nz]
+
         b = field.shape[0]
         x = field.reshape(b, self.ny, -1)
         out = torch.einsum('ij,bjk->bik', self.D1.to(field.device, field.dtype), x)
@@ -123,8 +122,7 @@ class Init_generation(object):
         return out
 
     def _bulk_mean_y(self, field_y):
-        # Chebyshev-Lobatto points are nonuniform in physical y, so the bulk
-        # mean must be integrated against the actual y coordinates.
+
         y = self.y.to(device=field_y.device, dtype=field_y.dtype)
         return 0.5 * torch.trapz(field_y.flip(0), x=y.flip(0))
 
@@ -140,7 +138,7 @@ class Init_generation(object):
         return bulk_velocity.view(-1, 1, 1, 1) * shape.view(1, self.ny, 1, 1)
 
     def sample(self, N):
-        # Keep a "sample" method for interface similarity. This returns a scalar potential.
+
         amp = torch.full((N,), float(self.noise), device=self.device, dtype=torch.float32)
         return self._random_scalar_potential(N, amp)
 
@@ -179,7 +177,6 @@ class Init_generation(object):
         v_y = -self.dx(psi) - self.dz(phi)
         v_z = self.dy(phi)
 
-        # Explicitly enforce no-slip on the two wall planes.
         v_x[:, 0, ...] = 0.0
         v_x[:, -1, ...] = 0.0
         v_y[:, 0, ...] = 0.0

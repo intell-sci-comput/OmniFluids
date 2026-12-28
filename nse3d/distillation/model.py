@@ -1,7 +1,7 @@
 import numpy as np
 import torch
-import copy
-import math
+
+
 import torch.nn as nn
 import torch.nn.functional as F
 from einops import rearrange
@@ -49,7 +49,7 @@ class SpectralConv3d(nn.Module):
             self.backcast_ff = FeedForward(out_dim, factor, n_ff_layers, layer_norm)
 
     def forward(self, x):
-        # x.shape == [batch_size, grid_size, grid_size, in_dim]
+
         x = self.forward_fourier(x)
         b = self.backcast_ff(x)
         return b
@@ -95,7 +95,6 @@ class SpectralConv3d_dy(nn.Module):
                 nn.init.xavier_normal_(param)
                 self.fourier_weight.append(param)
         self.backcast_ff = FeedForward(out_dim, factor, n_ff_layers, layer_norm)
-
 
     def forward(self, x, att):
         x = self.forward_fourier(x, att)
@@ -145,8 +144,6 @@ class FFNO3d(nn.Module):
         self.K = K
         self.T = T
 
-
-        # 核心模块
         self.fc0 = nn.Sequential(nn.Linear(7, 4*self.width), nn.GELU(), nn.Linear(4*self.width, self.width))
 
         self.f_nu = nn.ModuleList([])
@@ -154,7 +151,6 @@ class FFNO3d(nn.Module):
             self.f_nu.append(nn.Sequential(nn.Linear(1, 128),
                                      nn.GELU(), nn.Linear(128, 128),
                                      nn.GELU(), nn.Linear(128, self.K)))
-
 
         self.spectral_layers = nn.ModuleList([])
         for _ in range(n_layers):
@@ -179,9 +175,9 @@ class FFNO3d(nn.Module):
         grid = self.get_grid(x.shape, x.device)
         x = torch.cat((x, nu.reshape(-1, 1, 1, 1, 1) * torch.ones(batch_size, size, size, size, 1).to(x.device)), dim=-1)
         x = torch.cat((x, grid), dim=-1)
-        # 下采样
+
         x = self.fc0(x)
-        # 核心模块
+
         nu = nu.reshape(batch_size, 1)
         for i in range(self.n_layers):
             fc = self.f_nu[i]
@@ -222,18 +218,15 @@ class PixelShuffle3D(nn.Module):
         )
 
     def forward(self, x):
-        # 输入 x 的形状: (batch, depth, height, width, channels)
+
         batch, d, h, w, c = x.shape
         upscale_factor = self.upscale_factor
-        x = x.permute(0, 4, 1, 2, 3).contiguous()  # 转为 (batch, channels, depth, height, width)
+        x = x.permute(0, 4, 1, 2, 3).contiguous()
 
-        # 卷积操作
         x = self.conv(x)
 
-        # 计算新的通道数
         channels = x.size(1) // (upscale_factor ** 3)
 
-        # 重排列通道到空间
         x = x.view(
             batch,
             channels,
@@ -244,7 +237,7 @@ class PixelShuffle3D(nn.Module):
             h,
             w
         )
-        x = x.permute(0, 1, 5, 2, 6, 3, 7, 4).contiguous()  # 调整维度顺序
+        x = x.permute(0, 1, 5, 2, 6, 3, 7, 4).contiguous()
         x = x.view(
             batch,
             channels,
@@ -252,9 +245,8 @@ class PixelShuffle3D(nn.Module):
             h * upscale_factor,
             w * upscale_factor
         )
-        x = x.permute(0, 2, 3, 4, 1).contiguous()  # 返回 (batch, depth, height, width, channels)
+        x = x.permute(0, 2, 3, 4, 1).contiguous()
         return x
-
 
 
 class PatchEmbed(nn.Module):
@@ -292,16 +284,13 @@ class FFNO3d_student(nn.Module):
         self.K = K
         self.T = T
 
-        # 下采样阶段
         self.downsample1 = PatchEmbed(in_chans=7, embed_dim=2*width, out_dim=width)
 
-        # 核心模块
         self.f_nu = nn.ModuleList([])
         for _ in range(n_layers):
             self.f_nu.append(nn.Sequential(nn.Linear(1, 128),
                                      nn.GELU(), nn.Linear(128, 128),
                                      nn.GELU(), nn.Linear(128, self.K)))
-
 
         self.spectral_layers = nn.ModuleList([])
         for _ in range(n_layers):
@@ -313,7 +302,6 @@ class FFNO3d_student(nn.Module):
                                                        n_ff_layers=n_ff_layers,
                                                        layer_norm=layer_norm))
 
-        # 上采样阶段
         self.upsample1 = PixelShuffle3D(in_channels=2*self.width, out_channels=self.width)
 
         self.outconv = nn.Conv3d(in_channels=self.width+6, out_channels=self.width, kernel_size=3, stride=1, padding=1, dilation=1, padding_mode='circular')
@@ -323,17 +311,16 @@ class FFNO3d_student(nn.Module):
                             nn.Linear(128, 3)
                             )
 
-
     def forward(self, x, nu):
         batch_size, size = x.shape[0], x.shape[1]
         x_o = x
         grid = self.get_grid(x.shape, x.device)
         x = torch.cat((x, nu.reshape(-1, 1, 1, 1, 1) * torch.ones(batch_size, size, size, size, 1, device=x.device)), dim=-1)
         x = torch.cat((x, grid), dim=-1)
-        # 下采样
+
         x1 = self.downsample1(x)
         x = F.gelu(x1)
-        # 核心模块
+
         nu = nu.reshape(batch_size, 1)
         for i in range(self.n_layers):
             fc = self.f_nu[i]
@@ -346,7 +333,7 @@ class FFNO3d_student(nn.Module):
             else:
                 b = layer(x, att)
                 x = x + b
-        # 上采样
+
         x = torch.concat([b, x1], dim=-1)
         x = self.upsample1(x)
         x = F.gelu(x)

@@ -1,7 +1,7 @@
 import numpy as np
 import torch
-import copy
-import math
+
+
 import torch.nn as nn
 import torch.nn.functional as F
 from einops import rearrange
@@ -44,7 +44,6 @@ class SpectralConv2d_dy(nn.Module):
                 nn.init.xavier_normal_(param)
                 self.fourier_weight.append(param)
         self.backcast_ff = FeedForward(out_dim, factor, n_ff_layers, layer_norm)
-
 
     def forward(self, x, att):
         x = self.forward_fourier(x, att)
@@ -97,7 +96,6 @@ class OmniFluids2D(nn.Module):
             self.f_nu.append(nn.Sequential(nn.Linear(2, 128),
                                      nn.GELU(), nn.Linear(128, 128),
                                      nn.GELU(), nn.Linear(128, self.K)))
-
 
         self.spectral_layers = nn.ModuleList([])
         for _ in range(n_layers):

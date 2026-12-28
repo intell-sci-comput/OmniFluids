@@ -13,13 +13,11 @@ import torch
 
 THIS_DIR = Path(__file__).resolve().parent
 CHANNEL3DV7_DIR = THIS_DIR.parent
-DEFAULT_DATA_ROOT = (CHANNEL3DV7_DIR / "data").resolve()
-DEFAULT_DATASET_DIR = DEFAULT_DATA_ROOT / "dataset_256_highre_re2k5k_t2_val_v1"
 
 try:
-    from .sampler import Init_generation  # type: ignore
+    from .sampler import Init_generation
 except ImportError:
-    from sampler import Init_generation  # type: ignore
+    from sampler import Init_generation
 
 
 def setup_seed(seed: int) -> None:
@@ -63,7 +61,6 @@ def build_paths(base_dir: Path, file_name: str, model_name: str) -> Dict[str, Pa
         "history_csv": log_dir / f"history-{model_name}.csv",
         "config_json": log_dir / f"config-{model_name}.json",
         "summary_json": log_dir / f"summary-{model_name}.json",
-        "best_ckpt": model_dir / f"{model_name}-best.pt",
         "last_ckpt": model_dir / f"{model_name}-last.pt",
     }
 
@@ -86,14 +83,8 @@ def unwrap_sample_payload(payload: Any) -> Dict[str, Any]:
 
 
 def load_sample_file(path: Path, map_location: str | torch.device = "cpu") -> Dict[str, Any]:
-    payload = safe_torch_load(path, map_location=map_location)
-    sample = unwrap_sample_payload(payload)
-    return sample
-
-
-def discover_latest_sample(dataset_dir: Path, split: str) -> Optional[Path]:
-    candidates = sorted(dataset_dir.glob(f"sample_{split}_*.pt"), key=lambda p: p.stat().st_mtime, reverse=True)
-    return candidates[0] if candidates else None
+    payload = torch.load(path, map_location=map_location, mmap=True, weights_only=True)
+    return unwrap_sample_payload(payload)
 
 
 def sample_log_uniform_viscosity(

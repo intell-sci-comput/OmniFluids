@@ -195,7 +195,7 @@ def _component_balanced_step_loss(
 
 
 def _weighted_component_mean(values: torch.Tensor, step_weights: torch.Tensor | None = None) -> torch.Tensor:
-    # values shape [B, S, 3]. Average batch first, then optionally weight rollout steps.
+
     step_vals = values.mean(dim=0)
     if step_weights is None:
         return step_vals.mean(dim=0)
@@ -807,25 +807,13 @@ def train(
                     row[f"test_final_err_{comp_name}"] = eval_results["test"].get(f"final_err_{comp_name}", "")
                     row[f"test_final_corr_{comp_name}"] = eval_results["test"].get(f"final_corr_{comp_name}", "")
 
-            if "val" in eval_results:
-                monitor_metrics = eval_results["val"]
-                monitor_split = "val"
-            elif "test" in eval_results:
-                monitor_metrics = eval_results["test"]
-                monitor_split = "test"
+            monitor_metrics = eval_results["val"]
+            if cfg.monitor_metric == "component_mean_final_err":
+                monitor = _component_mean_final_err(monitor_metrics)
+                monitor_name = "val_component_mean_final_err"
             else:
-                monitor_metrics = {}
-                monitor_split = "train"
-                monitor = float(loss.item())
-            if monitor_metrics:
-                if getattr(cfg, "monitor_metric", "component_mean_final_err") == "component_mean_final_err":
-                    monitor = _component_mean_final_err(monitor_metrics)
-                    monitor_name = f"{monitor_split}_component_mean_final_err"
-                else:
-                    monitor = float(monitor_metrics["final_err"])
-                    monitor_name = f"{monitor_split}_final_err"
-            else:
-                monitor_name = "train_loss"
+                monitor = float(monitor_metrics["final_err"])
+                monitor_name = "val_final_err"
 
             print(
                 "eval "

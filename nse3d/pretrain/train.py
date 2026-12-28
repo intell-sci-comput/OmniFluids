@@ -1,79 +1,39 @@
-from tools import Init_generation
-from psm_loss import PSM_loss
-
 import math
 import sys
-import copy
-import json
-import random
-import numpy as np
+from pathlib import Path
+
 import torch
 import torch.optim as optim
-import matplotlib.pyplot as plt
-import os
-os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
-plt.rcParams["animation.html"] = "jshtml"
 
+from psm_loss import PSM_loss
+from tools import Init_generation
 
-EPS = 1e-7
-
-def test(config, net, test_data, test_param, test_data_dict):
-    device = config.device
-    device_test = config.device_test
-    net = net.to(device_test)
-    T_final = test_data_dict['T']
-    rollout_DT = config.rollout_DT
-    total_iter = round(T_final / rollout_DT)
-    w_0 = test_data[..., 0, :]
-    net.eval()
-    w_pre = w_0[..., None]
-    rela_err = []
-    with torch.no_grad():
-        for time_step in range(total_iter):
-            w_pre = net(w_pre[..., -1], test_param, inference=True).detach()
-            w_t = test_data[..., time_step+1, :]
-            rela_err.append((torch.norm((w_pre[..., -1]- w_t).reshape(w_pre.shape[0], -1), dim=1) / torch.norm(w_t.reshape(w_pre.shape[0], -1), dim=1)).mean().item())
-            print(time_step, 'relative l_2 error', rela_err[time_step])
-    print('Training_Domain Mean Relative l_2 Error', np.mean(rela_err))
-    sys.stdout.flush()
-    net = net.to(device)
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from fluid_data import evaluate, load_split
 
 
 def train(config, net):
     device = config.device
-    data_name = config.data_name
-    data_dict_path = config.data_path+f'log/cfg_test{data_name}.txt'
-    with open(data_dict_path, 'r') as file:
-        file_content = file.read()
-    test_data_dict = json.loads(file_content)
-    lognu_min, lognu_max = math.log10(test_data_dict['re'][0]), math.log10(test_data_dict['re'][1])
-    data_size = test_data_dict['s'] // test_data_dict['sub']
-    batch_size = config.batch_size
-    size = config.size
-    sub = max(1, data_size//size)
-
-    data_ratio = test_data_dict['record_ratio']
-    rollout_DT = config.rollout_DT
-    model_ratio = round(1.0/rollout_DT)
-    sub_t = round(data_ratio / model_ratio)
-
-    test_data = torch.load(config.data_path+f'dataset/data_test{data_name}')[:, ::sub, ::sub, ::sub, ::sub_t].float().to(config.device_test)
-    test_param = torch.load(config.data_path+f'dataset/visc_test{data_name}').float().to(config.device_test)
-    print(test_data.shape)
-    # generate the samplers of w0 and forcing
+    size, batch_size = config.size, config.batch_size
+    test_data, test_param, _ = load_split(
+        config.data_path, "nse3d", config.data_name, "test", size, config.rollout_DT
+    )
+    lognu_min, lognu_max = math.log10(500), math.log10(2500)
     GRF = Init_generation(size, device=device)
-    rollout_DT = config.rollout_DT   # the length of time interval of each roll-out (for instance 2)
+    rollout_DT = config.rollout_DT
 
     num_iterations = config.num_iterations
     net = net.to(device)
-    # optimizer = optim.AdamW(net.parameters(), config.lr, weight_decay=config.weight_decay)
-    optimizer = optim.Adam(net.parameters(), config.lr, weight_decay=config.weight_decay)
-    scheduler =torch.optim.lr_scheduler.OneCycleLR(optimizer, total_steps=config.num_iterations+1, max_lr=config.lr)
 
-    for step in range(num_iterations+1):
+    optimizer = optim.Adam(net.parameters(), config.lr, weight_decay=config.weight_decay)
+    scheduler = torch.optim.lr_scheduler.OneCycleLR(
+        optimizer, total_steps=config.num_iterations + 1, max_lr=config.lr
+    )
+
+    for step in range(num_iterations + 1):
         net.train()
         u0_x, u0_y, u0_z = GRF.get_divergence_free_field(batch_size)
-        nu_train = - lognu_min - (lognu_max - lognu_min) * torch.rand(batch_size).to(device)
+        nu_train = -lognu_min - (lognu_max - lognu_min) * torch.rand(batch_size).to(device)
         u0 = torch.concat([u0_x[..., None], u0_y[..., None], u0_z[..., None]], dim=-1)
         u_pre = net(u0, nu_train)
         u_pre = torch.concat([u0[..., None], u_pre], dim=-1)
@@ -86,9 +46,9 @@ def train(config, net):
         if step % 200 == 0:
             print('training loss', step, loss.detach().item())
             torch.save(net.state_dict(), f'model/{config.model_name}.pt')
-            test(config, net, test_data, test_param, test_data_dict)
+            evaluate(config, net, test_data, test_param, inference=True)
             sys.stdout.flush()
     print('----------------------------FINAL_RESULT-----------------------------')
-    net.load_state_dict(torch.load(f'model/{config.model_name}.pt'))
-    test(config, net, test_data, test_param, test_data_dict)
+    net.load_state_dict(torch.load(f'model/{config.model_name}.pt', weights_only=True))
+    evaluate(config, net, test_data, test_param, inference=True)
     sys.stdout.flush()

@@ -3,14 +3,16 @@ import importlib.util
 import json
 from pathlib import Path
 import torch
+from fluid_data import DATA_ROOT, load_split
 
 
 def main():
     p = argparse.ArgumentParser(description='Periodic student evaluation')
     p.add_argument('--benchmark', choices=['kse2d', 'nse2d', 'nse3d'], required=True)
     p.add_argument('--checkpoint', type=Path, required=True)
-    p.add_argument('--data_root', type=Path, required=True)
-    p.add_argument('--data_name', required=True, help='Suffix: _1_1 (KSE), 4000 (2D NSE), _3000 (3D NSE)')
+    p.add_argument('--data_root', type=Path, default=DATA_ROOT)
+    p.add_argument('--data_name', default='Multi')
+    p.add_argument('--width', type=int)
     p.add_argument('--device', default='cuda:0')
     p.add_argument('--batch_size', type=int, default=1)
     p.add_argument('--rollout_dt', type=float, default=1.0)
@@ -26,30 +28,16 @@ def main():
     spec.loader.exec_module(mod)
     presets = {'kse2d': dict(s=32, K=4, modes=16, width=64, n_layers=8),
                'nse2d': dict(s=128, K=4, modes=64, width=80, n_layers=12),
-               'nse3d': dict(K=8, modes=32, width=80, n_layers=6)}
+               'nse3d': dict(K=8, modes=32, width=60, n_layers=6)}
+    if a.width is not None:
+        presets[a.benchmark]["width"] = a.width
     net = (mod.FFNO3d_student if a.benchmark == 'nse3d' else mod.Student2D)(**presets[a.benchmark])
     net.load_state_dict(torch.load(a.checkpoint, map_location='cpu', weights_only=True), strict=True)
     net.to(a.device).eval()
-    cfg = json.loads((a.data_root/'log'/f'cfg_test{a.data_name}.txt').read_text())
-    prefix, pprefix = ('', 'param_') if a.benchmark == 'kse2d' else ('data_', 'visc_' if a.benchmark == 'nse3d' else 'f_')
-    ref = torch.load(a.data_root/'dataset'/f'{prefix}test{a.data_name}', map_location='cpu', weights_only=True).float()
-    par = torch.load(a.data_root/'dataset'/f'{pprefix}test{a.data_name}', map_location='cpu', weights_only=True).float()
-    size = 32 if a.benchmark == 'kse2d' else 128
-    dims = 3 if a.benchmark == 'nse3d' else 2
-    if any(ref.shape[j] % size for j in range(1, dims+1)) or ref.shape[0] != par.shape[0]:
-        raise ValueError('Data dimensions do not match the selected checkpoint profile.')
-    spatial = [slice(None)] + [slice(None, None, ref.shape[j]//size) for j in range(1, dims+1)]
-    ref = ref[tuple(spatial)]
-    if a.benchmark == 'nse2d':
-        par = par[tuple(spatial)]
-    stride = a.rollout_dt * cfg['record_ratio']
-    steps = cfg['T'] / a.rollout_dt
-    if abs(stride-round(stride)) > 1e-8 or abs(steps-round(steps)) > 1e-8:
-        raise ValueError('Forecast times must coincide with stored reference frames.')
-    stride, steps = round(stride), round(steps)
-    time_axis = -2 if dims == 3 else -1
-    if ref.shape[time_axis] <= steps*stride:
-        raise ValueError('Reference does not contain the complete forecast horizon.')
+    size = 32 if a.benchmark == "kse2d" else 128
+    dims = 3 if a.benchmark == "nse3d" else 2
+    ref, par, _ = load_split(a.data_root, a.benchmark, a.data_name, "test", size, a.rollout_dt)
+    steps = ref.shape[dims+1] - 1
     errors, correlations = [], []
     with torch.inference_mode():
         for start in range(0, ref.shape[0], a.batch_size):
@@ -60,7 +48,7 @@ def main():
             for t in range(1, steps+1):
                 out = net(state, prm)
                 state = out[..., -1] if dims == 3 else out[..., -1:]
-                target = r[..., t*stride, :] if dims == 3 else r[..., t*stride:t*stride+1]
+                target = r[..., t, :] if dims == 3 else r[..., t:t+1]
                 x, y = state.flatten(1), target.flatten(1)
                 ynorm = y.norm(dim=1)
                 xc, yc = x-x.mean(1, keepdim=True), y-y.mean(1, keepdim=True)
